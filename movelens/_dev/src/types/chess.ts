@@ -1,6 +1,8 @@
 export type Locale = 'ko' | 'en';
 
-export type BoardThemeId = 'walnut' | 'slate' | 'sage';
+export type BoardThemeId = 'walnut' | 'slate' | 'sage' | 'forest';
+
+export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 
 export type MoveClassification =
   | 'book'
@@ -51,10 +53,36 @@ export interface PlyNode {
   inCheck: boolean;
   isCheckmate: boolean;
   isDraw: boolean;
+  isCapture?: boolean;
+  isCastle?: boolean;
+}
+
+export interface MoveNode extends PlyNode {
+  id: string;
+  parentId: string | null;
+  children: string[];
+  isMainline: boolean;
+  source: 'game' | 'user' | 'engine';
+}
+
+export interface MoveTree {
+  rootId: string;
+  nodes: Record<string, MoveNode>;
+  mainlineIds: string[];
+}
+
+export interface CapturedState {
+  /** Pieces captured BY White (black pieces missing from board) */
+  whiteCaptured: PieceType[];
+  /** Pieces captured BY Black (white pieces missing from board) */
+  blackCaptured: PieceType[];
+  /** Positive = White ahead in material, Negative = Black ahead */
+  diff: number;
 }
 
 export interface MoveAnalysis {
   ply: number;
+  nodeId?: string;
   evalBefore: PositionEval;
   evalAfter: PositionEval;
   winPctBefore: number; // mover's perspective 0..100
@@ -66,9 +94,16 @@ export interface MoveAnalysis {
   bestMoveSan: string | null;
 }
 
+export interface PhaseAccuracy {
+  opening: number | null;
+  middlegame: number | null;
+  endgame: number | null;
+}
+
 export interface SideSummary {
   accuracy: number;
   counts: Record<MoveClassification, number>;
+  phases: PhaseAccuracy;
 }
 
 export interface GameSummary {
@@ -124,6 +159,7 @@ export interface AppSettings {
   showBestArrow: boolean;
   showPlayedArrow: boolean;
   autoAnalyze: boolean;
+  soundEnabled: boolean;
   recentUsers: string[];
   lastUsername: string;
 }

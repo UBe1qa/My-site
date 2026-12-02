@@ -12,6 +12,17 @@ import { formatClock, parsePgnToGame, SAMPLE_OPERA_PGN } from '../pgn';
 import { buildShareUrl, compactPgnForShare, parseShareUrl } from '../share';
 import { decodeSettings, addRecentUser } from '../settings';
 import { parseUciInfoLine } from '../stockfish';
+import {
+  addLineToTree,
+  addOrGetChildMove,
+  buildTreeFromPlies,
+  computeCapturedMaterial,
+  deleteVariationBranch,
+  getFirstVariationLine,
+  getNextNodeId,
+  getPrevNodeId,
+} from '../tree';
+import { buildTacticalExplanation } from '../explain';
 
 describe('eval math and move classification', () => {
   it('converts centipawns and mates to White win percentage', () => {
@@ -144,6 +155,92 @@ describe('share links and settings', () => {
     expect(decoded.locale).toBe('ko');
     expect(decoded.analysisDepth).toBe(20);
     expect(decoded.boardTheme).toBe('slate');
+    expect(decoded.soundEnabled).toBe(true);
     expect(addRecentUser(['Alice', 'Bob'], 'alice')).toEqual(['alice', 'Bob']);
+  });
+});
+
+describe('variation tree and captured material', () => {
+  it('branches a user variation from mid-game and navigates inside it', () => {
+    const game = parsePgnToGame(SAMPLE_OPERA_PGN, { source: 'sample' });
+    let tree = buildTreeFromPlies(game.plies);
+    const parentId = tree.mainlineIds[4]; // after 2... d6
+
+    const added = addOrGetChildMove(tree, parentId, 'f1c4', 'user');
+    expect(added).not.toBeNull();
+    expect(added?.created).toBe(true);
+    tree = added!.tree;
+
+    const childNode = tree.nodes[added!.nodeId];
+    expect(childNode.san).toBe('Bc4');
+    expect(childNode.isMainline).toBe(false);
+    expect(getPrevNodeId(tree, childNode.id)).toBe(parentId);
+
+    // Continue inside variation
+    const follow = addLineToTree(tree, childNode.id, ['b8c6', 'e1g1'], 'engine');
+    tree = follow.tree;
+    expect(follow.firstNodeId).not.toBeNull();
+    expect(getNextNodeId(tree, childNode.id)).toBe(follow.firstNodeId);
+
+    const line = getFirstVariationLine(tree, childNode.id);
+    expect(line.map((n) => n.san)).toEqual(['Bc4', 'Nc6', 'O-O']);
+
+    // Delete variation cleanly
+    const removed = deleteVariationBranch(tree, childNode.id);
+    expect(removed.fallbackNodeId).toBe(parentId);
+    expect(removed.tree.nodes[childNode.id]).toBeUndefined();
+  });
+
+  it('computes captured pieces and material diff accurately', () => {
+    // White is up a Queen (black queen missing from standard board)
+    const fen = 'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const mat = computeCapturedMaterial(fen);
+    expect(mat.whiteCaptured).toEqual(['q']);
+    expect(mat.blackCaptured).toEqual([]);
+    expect(mat.diff).toBe(9);
+  });
+
+  it('explains blunder that hangs a queen concretely in Korean', () => {
+    // Position from user screenshot: after 5. Bg5, Black plays 5... Ne4?? allowing 6. Bxd8
+    const game = parsePgnToGame('1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5 c5');
+    let tree = buildTreeFromPlies(game.plies);
+    const beforeId = tree.mainlineIds[9]; // after 5. Bg5
+    const beforeNode = tree.nodes[beforeId];
+    const added = addOrGetChildMove(tree, beforeId, 'f6e4', 'user')!;
+    const blunderNode = added.tree.nodes[added.nodeId];
+
+    const evalBefore = {
+      depth: 12,
+      score: { cp: 40, mate: null },
+      bestMove: 'c7c6',
+      bestMoveSan: 'c6',
+      pv: ['c7c6'],
+      pvSan: ['c6'],
+    };
+    const evalAfter = {
+      depth: 12,
+      score: { cp: 880, mate: null },
+      bestMove: 'g5d8',
+      bestMoveSan: 'Bxd8',
+      pv: ['g5d8'],
+      pvSan: ['Bxd8'],
+    };
+    const analysis = classifyMove({
+      ply: blunderNode.ply,
+      moverColor: 'b',
+      playedUci: blunderNode.uci!,
+      evalBefore,
+      evalAfter,
+      isCheckmateAfter: false,
+    });
+    const explanation = buildTacticalExplanation({
+      locale: 'ko',
+      node: blunderNode,
+      parentFen: beforeNode.fen,
+      analysis,
+    });
+    expect(analysis.classification).toBe('blunder');
+    expect(explanation).toContain('Bxd8');
+    expect(explanation).toContain('퀸');
   });
 });

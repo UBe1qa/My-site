@@ -144,6 +144,8 @@ export function computeGameSummary(
 ): GameSummary {
   const whiteAccs: number[] = [];
   const blackAccs: number[] = [];
+  const whitePhase = { opening: [] as number[], middlegame: [] as number[], endgame: [] as number[] };
+  const blackPhase = { opening: [] as number[], middlegame: [] as number[], endgame: [] as number[] };
   const whiteCounts = emptyCounts();
   const blackCounts = emptyCounts();
 
@@ -155,11 +157,16 @@ export function computeGameSummary(
     if (!analysis) continue;
     analyzedPlies++;
 
+    const phaseKey: 'opening' | 'middlegame' | 'endgame' =
+      node.moveNumber <= 12 ? 'opening' : node.moveNumber <= 30 ? 'middlegame' : 'endgame';
+
     if (node.color === 'w') {
       whiteAccs.push(analysis.accuracy);
+      whitePhase[phaseKey].push(analysis.accuracy);
       whiteCounts[analysis.classification]++;
     } else {
       blackAccs.push(analysis.accuracy);
+      blackPhase[phaseKey].push(analysis.accuracy);
       blackCounts[analysis.classification]++;
     }
   }
@@ -170,8 +177,26 @@ export function computeGameSummary(
     return Math.round((sum / arr.length) * 10) / 10;
   };
 
-  const white: SideSummary = { accuracy: avg(whiteAccs), counts: whiteCounts };
-  const black: SideSummary = { accuracy: avg(blackAccs), counts: blackCounts };
+  const avgOrNull = (arr: number[]): number | null => (arr.length === 0 ? null : avg(arr));
+
+  const white: SideSummary = {
+    accuracy: avg(whiteAccs),
+    counts: whiteCounts,
+    phases: {
+      opening: avgOrNull(whitePhase.opening),
+      middlegame: avgOrNull(whitePhase.middlegame),
+      endgame: avgOrNull(whitePhase.endgame),
+    },
+  };
+  const black: SideSummary = {
+    accuracy: avg(blackAccs),
+    counts: blackCounts,
+    phases: {
+      opening: avgOrNull(blackPhase.opening),
+      middlegame: avgOrNull(blackPhase.middlegame),
+      endgame: avgOrNull(blackPhase.endgame),
+    },
+  };
 
   return {
     white,

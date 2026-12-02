@@ -16,7 +16,12 @@ const DEPTH_OPTIONS = [
   { value: 18, key: 'depthDeep' as const },
 ];
 
-const THEME_OPTIONS: Array<{ value: BoardThemeId; key: 'themeWalnut' | 'themeSlate' | 'themeSage'; swatch: [string, string] }> = [
+const THEME_OPTIONS: Array<{
+  value: BoardThemeId;
+  key: 'themeForest' | 'themeWalnut' | 'themeSlate' | 'themeSage';
+  swatch: [string, string];
+}> = [
+  { value: 'forest', key: 'themeForest', swatch: ['#ECECD4', '#678C61'] },
   { value: 'walnut', key: 'themeWalnut', swatch: ['#E7D8C3', '#9C7351'] },
   { value: 'slate', key: 'themeSlate', swatch: ['#D9E0E8', '#63768D'] },
   { value: 'sage', key: 'themeSage', swatch: ['#E3E8DC', '#6C8468'] },
@@ -36,7 +41,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{t(locale, 'settings')}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t(locale, 'close')}>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onClose}
+            aria-label={t(locale, 'close')}
+          >
             <X size={18} />
           </button>
         </div>
@@ -85,6 +95,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="checkbox"
                 checked={settings.showBestArrow}
                 onChange={(e) => onChange({ ...settings, showBestArrow: e.target.checked })}
+              />
+            </label>
+            <label className="toggle-row">
+              <span>{t(locale, 'settingSound')}</span>
+              <input
+                type="checkbox"
+                checked={settings.soundEnabled}
+                onChange={(e) => onChange({ ...settings, soundEnabled: e.target.checked })}
               />
             </label>
             <label className="toggle-row">

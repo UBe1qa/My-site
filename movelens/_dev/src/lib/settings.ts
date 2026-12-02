@@ -3,18 +3,19 @@ import type { AppSettings, BoardThemeId, Locale } from '../types/chess';
 const STORAGE_KEY = 'movelens_settings_v1';
 
 const VALID_LOCALES = new Set<Locale>(['ko', 'en']);
-const VALID_THEMES = new Set<BoardThemeId>(['walnut', 'slate', 'sage']);
+const VALID_THEMES = new Set<BoardThemeId>(['walnut', 'slate', 'sage', 'forest']);
 
 export function getDefaultSettings(): AppSettings {
   const isMobile =
     typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches;
   return {
     locale: 'ko',
-    boardTheme: 'walnut',
+    boardTheme: 'forest',
     analysisDepth: isMobile ? 10 : 14,
     showBestArrow: true,
     showPlayedArrow: true,
     autoAnalyze: true,
+    soundEnabled: true,
     recentUsers: [],
     lastUsername: '',
   };
@@ -50,6 +51,7 @@ export function decodeSettings(raw: unknown): AppSettings {
     showPlayedArrow:
       typeof obj.showPlayedArrow === 'boolean' ? obj.showPlayedArrow : def.showPlayedArrow,
     autoAnalyze: typeof obj.autoAnalyze === 'boolean' ? obj.autoAnalyze : def.autoAnalyze,
+    soundEnabled: typeof obj.soundEnabled === 'boolean' ? obj.soundEnabled : def.soundEnabled,
     recentUsers,
     lastUsername: typeof obj.lastUsername === 'string' ? obj.lastUsername : def.lastUsername,
   };
