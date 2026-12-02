@@ -54,7 +54,10 @@ export class StockfishEngine {
   private ready = false;
   private initPromise: Promise<void> | null = null;
   private currentListener: ((line: string) => void) | null = null;
-  private runningSearch = false;
+  /** True from `go` until the engine prints `bestmove` (even after the caller gave up on it). */
+  private searching = false;
+  private idleWaiters: Array<() => void> = [];
+  private readyWaiters: Array<() => void> = [];
 
   async init(): Promise<void> {
     if (this.ready && this.worker) return;
@@ -87,8 +90,16 @@ export class StockfishEngine {
                 resolve();
               }
             }
+            if (line === 'readyok') {
+              const waiters = this.readyWaiters;
+              this.readyWaiters = [];
+              waiters.forEach((fn) => fn());
+            }
             if (this.currentListener) {
               this.currentListener(line);
+            }
+            if (line.startsWith('bestmove')) {
+              this.markIdle();
             }
           }
         };
@@ -114,8 +125,40 @@ export class StockfishEngine {
     this.worker?.postMessage(cmd);
   }
 
+  private markIdle(): void {
+    this.searching = false;
+    const waiters = this.idleWaiters;
+    this.idleWaiters = [];
+    waiters.forEach((fn) => fn());
+  }
+
+  /**
+   * Stop any search still running inside the engine and wait for its `bestmove`.
+   * Without this, a stopped search keeps printing `info`/`bestmove` lines for the OLD
+   * position after a new search has started, and those lines get read with the new
+   * position's side to move (score sign flipped, stale best move, early resolve).
+   */
+  private async waitUntilIdle(): Promise<void> {
+    while (this.searching && this.worker) {
+      this.send('stop');
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(() => {
+          // Engine never answered; give up on the old search rather than hang forever.
+          this.idleWaiters = this.idleWaiters.filter((fn) => fn !== done);
+          this.searching = false;
+          resolve();
+        }, 4000);
+        const done = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        this.idleWaiters.push(done);
+      });
+    }
+  }
+
   stop(): void {
-    if (this.worker && this.runningSearch) {
+    if (this.worker && this.searching) {
       this.send('stop');
     }
   }
@@ -128,7 +171,10 @@ export class StockfishEngine {
     this.ready = false;
     this.initPromise = null;
     this.currentListener = null;
-    this.runningSearch = false;
+    this.markIdle();
+    const readyWaiters = this.readyWaiters;
+    this.readyWaiters = [];
+    readyWaiters.forEach((fn) => fn());
   }
 
   private waitForReady(): Promise<void> {
@@ -137,13 +183,7 @@ export class StockfishEngine {
         resolve();
         return;
       }
-      const prev = this.currentListener;
-      this.currentListener = (line: string) => {
-        if (line === 'readyok') {
-          this.currentListener = prev;
-          resolve();
-        }
-      };
+      this.readyWaiters.push(resolve);
       this.send('isready');
     });
   }
@@ -168,9 +208,12 @@ export class StockfishEngine {
       throw new DOMException('Aborted', 'AbortError');
     }
 
-    if (this.runningSearch) {
-      this.send('stop');
-      await this.waitForReady();
+    // Loop: another caller may grab the engine between our wake-up and our claim.
+    while (this.searching) {
+      await this.waitUntilIdle();
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
     }
 
     const side = sideToMoveFromFen(fen);
@@ -205,8 +248,9 @@ export class StockfishEngine {
       };
 
       const cleanup = () => {
-        this.runningSearch = false;
-        this.currentListener = null;
+        if (this.currentListener === listener) {
+          this.currentListener = null;
+        }
         signal?.removeEventListener('abort', onAbort);
       };
 
@@ -220,8 +264,7 @@ export class StockfishEngine {
 
       signal?.addEventListener('abort', onAbort, { once: true });
 
-      this.runningSearch = true;
-      this.currentListener = (line: string) => {
+      const listener = (line: string) => {
         if (settled) return;
 
         if (line.startsWith('info ')) {
@@ -255,6 +298,8 @@ export class StockfishEngine {
           resolve(buildResult(bm));
         }
       };
+      this.currentListener = listener;
+      this.searching = true;
 
       this.send(`setoption name MultiPV value ${multiPv}`);
       this.send(`position fen ${fen}`);
@@ -284,6 +329,7 @@ export class StockfishEngine {
   }> {
     const { plies, depth, signal, onPositionEval, onMoveAnalyzed, onProgress } = options;
     await this.init();
+    await this.waitUntilIdle();
     this.send('ucinewgame');
     await this.waitForReady();
 

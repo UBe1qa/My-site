@@ -16,7 +16,7 @@
   - `src/lib/pgn.ts` — `chess.js` PGN 파싱, `[%clk]` 남은 시간 추출, 오페라 게임 샘플.
   - `src/lib/share.ts` — 공유 URL(`?user=&game=` / `#pgn=`) 인코딩·디코딩.
   - `src/components/` — `ChessBoard.tsx`(포인터 드래그·슬라이드 애니메이션), `ChessPieces.tsx`, `MiniPieceIcon.tsx`, `CapturedStrip.tsx`, `EvalBar.tsx`, `EvalChart.tsx`, `GameSidebar.tsx`(서랍형), `ReviewPanel.tsx`(복기·리포트 2탭, 분기 트리, 최선수 보기, 다시 두기), `SettingsModal.tsx`.
-  - `src/lib/__tests__/core.test.ts` — Vitest 단위 테스트 15개.
+  - `src/lib/__tests__/core.test.ts` — Vitest 단위 테스트 15개. `engine-race.test.ts` — 멈춘 탐색의 늦은 줄이 새 국면에 섞이지 않는지(가짜 워커).
 
 ## 명령어
 - 처음 1회: `cd movelens/_dev && npm ci`
