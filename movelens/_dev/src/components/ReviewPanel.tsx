@@ -40,6 +40,7 @@ import { getFirstVariationLine } from '../lib/tree';
 import { classificationLabel, t } from '../i18n';
 import { EvalChart } from './EvalChart';
 import { SanText } from './MiniPieceIcon';
+import { MoveBadge } from './MoveBadge';
 
 export interface RetryState {
   parentId: string;
@@ -316,7 +317,6 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                 {line.map((vn, idx) => {
                   const an = nodeAnalyses[vn.id];
                   const cls = an?.classification;
-                  const meta = cls ? CLASSIFICATION_META[cls] : null;
                   const isActive = currentNodeId === vn.id;
                   const prefix =
                     vn.color === 'w'
@@ -334,10 +334,8 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                     >
                       {prefix && <span className="var-move-num tabular">{prefix}</span>}
                       <SanText san={vn.san} />
-                      {meta && cls !== 'good' && (
-                        <span className="var-move-glyph" style={{ color: meta.color }}>
-                          {meta.symbol}
-                        </span>
+                      {cls && cls !== 'good' && (
+                        <MoveBadge cls={cls} size={15} className="var-move-glyph-badge" />
                       )}
                     </button>
                   );
@@ -504,7 +502,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                           backgroundColor: CLASSIFICATION_META[currentAnalysis.classification].bg,
                         }}
                       >
-                        {CLASSIFICATION_META[currentAnalysis.classification].symbol}{' '}
+                        <MoveBadge cls={currentAnalysis.classification} size={20} />
                         {classificationLabel(locale, currentAnalysis.classification)}
                       </span>
                     ) : isVariation ? (
@@ -824,12 +822,11 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                   {STAT_ORDER.map((cls) => {
                     const wCount = summary.white.counts[cls];
                     const bCount = summary.black.counts[cls];
-                    const meta = CLASSIFICATION_META[cls];
                     return (
                       <div key={cls} className="stats-row">
                         <span className="stats-num tabular">{wCount}</span>
                         <span className="stats-label">
-                          <span className="stats-dot" style={{ backgroundColor: meta.color }} />
+                          <MoveBadge cls={cls} size={18} />
                           {classificationLabel(locale, cls)}
                         </span>
                         <span className="stats-num is-right tabular">{bCount}</span>
@@ -862,7 +859,8 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                             className="cls-pill"
                             style={{ color: meta.color, backgroundColor: meta.bg }}
                           >
-                            {meta.symbol} {classificationLabel(locale, analysis.classification)}
+                            <MoveBadge cls={analysis.classification} size={18} />
+                            {classificationLabel(locale, analysis.classification)}
                           </span>
                           <span className="key-moment-move">
                             <span className="tabular">
@@ -923,8 +921,10 @@ interface MoveCellProps {
 
 const MoveCell: React.FC<MoveCellProps> = ({ node, analysis, active, activeRef, onSelect }) => {
   const cls = analysis?.classification;
-  const meta = cls ? CLASSIFICATION_META[cls] : null;
   const showGlyph =
+    cls === 'brilliant' ||
+    cls === 'great' ||
+    cls === 'miss' ||
     cls === 'blunder' ||
     cls === 'mistake' ||
     cls === 'inaccuracy' ||
@@ -940,11 +940,7 @@ const MoveCell: React.FC<MoveCellProps> = ({ node, analysis, active, activeRef, 
     >
       <span className="move-san">
         <SanText san={node.san} />
-        {showGlyph && meta && (
-          <span className="move-glyph" style={{ color: meta.color }}>
-            {meta.symbol}
-          </span>
-        )}
+        {showGlyph && cls && <MoveBadge cls={cls} size={16} className="move-glyph-badge" />}
       </span>
       {node.clock && <span className="move-clock tabular">{node.clock}</span>}
     </button>

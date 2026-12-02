@@ -422,18 +422,19 @@ export function normalizeScoreToWhite(
   };
 }
 
+/** Medal palette (MoveBadge). `bg` is the pill background; board squares use `color` at ~50%. */
 export const CLASSIFICATION_META: Record<
   MoveClassification,
   { symbol: string; color: string; bg: string }
 > = {
-  book: { symbol: 'B', color: '#C9A87C', bg: 'rgba(201, 168, 124, 0.16)' },
-  brilliant: { symbol: '!!', color: '#2DD4BF', bg: 'rgba(45, 212, 191, 0.18)' },
-  great: { symbol: '!', color: '#60A5FA', bg: 'rgba(96, 165, 250, 0.18)' },
-  best: { symbol: '★', color: '#4ADE80', bg: 'rgba(74, 222, 128, 0.16)' },
-  excellent: { symbol: '▲', color: '#A3E635', bg: 'rgba(163, 230, 53, 0.16)' },
-  good: { symbol: '✓', color: '#94A3B8', bg: 'rgba(148, 163, 184, 0.14)' },
-  inaccuracy: { symbol: '?!', color: '#FACC15', bg: 'rgba(250, 204, 21, 0.16)' },
-  mistake: { symbol: '?', color: '#FB923C', bg: 'rgba(251, 146, 60, 0.18)' },
-  miss: { symbol: '⊘', color: '#F472B6', bg: 'rgba(244, 114, 182, 0.18)' },
-  blunder: { symbol: '??', color: '#F87171', bg: 'rgba(248, 113, 113, 0.2)' },
+  book: { symbol: 'B', color: '#B9895A', bg: 'rgba(185, 137, 90, 0.16)' },
+  brilliant: { symbol: '!!', color: '#16C2B0', bg: 'rgba(22, 194, 176, 0.16)' },
+  great: { symbol: '!', color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.16)' },
+  best: { symbol: '★', color: '#2FBF64', bg: 'rgba(47, 191, 100, 0.16)' },
+  excellent: { symbol: '▲', color: '#86C232', bg: 'rgba(134, 194, 50, 0.16)' },
+  good: { symbol: '✓', color: '#7D8CA3', bg: 'rgba(125, 140, 163, 0.16)' },
+  inaccuracy: { symbol: '?!', color: '#F0B400', bg: 'rgba(240, 180, 0, 0.16)' },
+  mistake: { symbol: '?', color: '#F57C1F', bg: 'rgba(245, 124, 31, 0.16)' },
+  miss: { symbol: '✕', color: '#E2457B', bg: 'rgba(226, 69, 123, 0.16)' },
+  blunder: { symbol: '??', color: '#E5393A', bg: 'rgba(229, 57, 58, 0.16)' },
 };

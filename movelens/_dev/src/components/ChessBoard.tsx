@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { BoardThemeId, MoveClassification } from '../types/chess';
 import { CLASSIFICATION_META } from '../lib/eval';
+import { MoveBadge } from './MoveBadge';
 import { ChessPiece, type PieceCode } from './ChessPieces';
 
 export interface BoardArrow {
@@ -75,11 +76,13 @@ function squareToCoords(square: string, orientation: 'w' | 'b'): { x: number; y:
   return { x: pos.col + 0.5, y: pos.row + 0.5 };
 }
 
-function badgeSquareTint(cls: MoveClassification): string | null {
-  if (cls === 'blunder') return 'rgba(239, 68, 68, 0.46)';
-  if (cls === 'mistake') return 'rgba(251, 146, 60, 0.42)';
-  if (cls === 'inaccuracy') return 'rgba(250, 204, 21, 0.34)';
-  return null;
+/** Both last-move squares take the move's classification colour (from and to). */
+function badgeSquareTint(cls: MoveClassification): string {
+  const hex = CLASSIFICATION_META[cls].color;
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, 0.5)`;
 }
 
 interface DragState {
@@ -299,7 +302,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             const isDragOrigin = Boolean(drag?.moved && drag.from === sq);
             const isDragHover = Boolean(drag?.moved && drag.hoverSquare === sq && isLegal);
             const badge = moveBadge && moveBadge.square === sq ? moveBadge : null;
-            const customTint = badge ? badgeSquareTint(badge.classification) : null;
+            const customTint =
+              moveBadge && isLast ? badgeSquareTint(moveBadge.classification) : null;
             const shouldAnimate = animOffset && animOffset.to === sq && !isDragOrigin;
 
             return (
@@ -361,13 +365,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 )}
 
                 {badge && (
-                  <div
-                    className="square-badge"
-                    style={{
-                      backgroundColor: CLASSIFICATION_META[badge.classification].color,
-                    }}
-                  >
-                    {CLASSIFICATION_META[badge.classification].symbol}
+                  <div className="square-badge" key={`${sq}-${badge.classification}`}>
+                    <MoveBadge cls={badge.classification} size="100%" />
                   </div>
                 )}
               </div>
