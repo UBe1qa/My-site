@@ -83,6 +83,7 @@ export const App: React.FC = () => {
   // UI state
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'engine' | 'board'>('engine');
   const [mobileView, setMobileView] = useState<'games' | 'board'>('board');
   const [toast, setToast] = useState<string | null>(null);
 
@@ -455,7 +456,7 @@ export const App: React.FC = () => {
           evalAfter = await engine.evaluateFen({
             fen: newNode.fen,
             depth: Math.min(13, Math.max(11, settings.analysisDepth)),
-            multiPv: 2,
+            multiPv: settings.multiPv,
             signal: ctrl.signal,
             onUpdate: (ev) => {
               if (!ctrl.signal.aborted) {
@@ -493,7 +494,7 @@ export const App: React.FC = () => {
         }
       }
     },
-    [analyzing, engineStatus, settings.analysisDepth]
+    [analyzing, engineStatus, settings.analysisDepth, settings.multiPv]
   );
 
   // Live MultiPV analysis for the currently viewed position when idle
@@ -518,8 +519,9 @@ export const App: React.FC = () => {
       engineRef.current
         ?.evaluateFen({
           fen: activeFen,
-          depth: Math.max(12, settings.analysisDepth),
-          multiPv: 2,
+          infinite: settings.liveMaxTimeSec === 0,
+          movetimeMs: settings.liveMaxTimeSec > 0 ? settings.liveMaxTimeSec * 1000 : undefined,
+          multiPv: settings.multiPv,
           signal: ctrl.signal,
           onUpdate: (ev) => setLiveEval(ev),
         })
@@ -536,7 +538,17 @@ export const App: React.FC = () => {
       window.clearTimeout(timer);
       liveAbortRef.current?.abort();
     };
-  }, [activeFen, analyzing, evaluatingVariation, engineStatus, tree, currentNodeId, retryState, settings.analysisDepth]);
+  }, [
+    activeFen,
+    analyzing,
+    evaluatingVariation,
+    engineStatus,
+    tree,
+    currentNodeId,
+    retryState,
+    settings.liveMaxTimeSec,
+    settings.multiPv,
+  ]);
 
   // Navigation helpers
   const selectNode = useCallback(
@@ -1168,6 +1180,7 @@ export const App: React.FC = () => {
             evaluatingVariation={evaluatingVariation}
             progress={progress}
             analysisDepth={settings.analysisDepth}
+            multiPv={settings.multiPv}
             engineStatus={engineStatus}
             liveEval={liveEval}
             retryState={retryState}
@@ -1175,6 +1188,10 @@ export const App: React.FC = () => {
             soundEnabled={settings.soundEnabled}
             onStartAnalyze={() => game && void startReviewForGame(game, settings.analysisDepth)}
             onStopAnalyze={stopReview}
+            onOpenEngineSettings={() => {
+              setSettingsTab('engine');
+              setSettingsOpen(true);
+            }}
             onSelectNode={selectNode}
             onSelectMainlinePly={handleSelectMainlinePly}
             onPrev={handlePrev}
@@ -1226,6 +1243,7 @@ export const App: React.FC = () => {
 
       <SettingsModal
         open={settingsOpen}
+        initialTab={settingsTab}
         settings={settings}
         onChange={updateSettings}
         onClose={() => setSettingsOpen(false)}

@@ -151,10 +151,18 @@ describe('share links and settings', () => {
   });
 
   it('safely decodes partial or corrupted settings without crashing', () => {
-    const decoded = decodeSettings({ locale: 'invalid', analysisDepth: 999, boardTheme: 'slate' });
+    const decoded = decodeSettings({
+      locale: 'invalid',
+      analysisDepth: 999,
+      boardTheme: 'slate',
+      liveMaxTimeSec: 10,
+      multiPv: 5,
+    });
     expect(decoded.locale).toBe('ko');
     expect(decoded.analysisDepth).toBe(20);
     expect(decoded.boardTheme).toBe('slate');
+    expect(decoded.liveMaxTimeSec).toBe(10);
+    expect(decoded.multiPv).toBe(5);
     expect(decoded.soundEnabled).toBe(true);
     expect(addRecentUser(['Alice', 'Bob'], 'alice')).toEqual(['alice', 'Bob']);
   });

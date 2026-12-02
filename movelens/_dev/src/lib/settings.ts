@@ -12,6 +12,8 @@ export function getDefaultSettings(): AppSettings {
     locale: 'ko',
     boardTheme: 'forest',
     analysisDepth: isMobile ? 10 : 14,
+    liveMaxTimeSec: 5,
+    multiPv: 3,
     showBestArrow: true,
     showPlayedArrow: true,
     autoAnalyze: true,
@@ -20,6 +22,8 @@ export function getDefaultSettings(): AppSettings {
     lastUsername: '',
   };
 }
+
+const VALID_TIME_SECS = new Set([0, 3, 5, 10, 20, 30]);
 
 export function decodeSettings(raw: unknown): AppSettings {
   const def = getDefaultSettings();
@@ -36,6 +40,16 @@ export function decodeSettings(raw: unknown): AppSettings {
     ? Math.max(8, Math.min(20, Math.round(rawDepth)))
     : def.analysisDepth;
 
+  const liveMaxTimeSec =
+    typeof obj.liveMaxTimeSec === 'number' && VALID_TIME_SECS.has(obj.liveMaxTimeSec)
+      ? obj.liveMaxTimeSec
+      : def.liveMaxTimeSec;
+
+  const rawMultiPv = typeof obj.multiPv === 'number' ? obj.multiPv : def.multiPv;
+  const multiPv = Number.isFinite(rawMultiPv)
+    ? Math.max(1, Math.min(5, Math.round(rawMultiPv)))
+    : def.multiPv;
+
   const recentUsers = Array.isArray(obj.recentUsers)
     ? obj.recentUsers
         .filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
@@ -46,6 +60,8 @@ export function decodeSettings(raw: unknown): AppSettings {
     locale,
     boardTheme,
     analysisDepth,
+    liveMaxTimeSec,
+    multiPv,
     showBestArrow:
       typeof obj.showBestArrow === 'boolean' ? obj.showBestArrow : def.showBestArrow,
     showPlayedArrow:

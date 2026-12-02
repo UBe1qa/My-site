@@ -156,6 +156,10 @@ export interface AppSettings {
   locale: Locale;
   boardTheme: BoardThemeId;
   analysisDepth: number;
+  /** Max seconds for live position analysis (0 = infinite) */
+  liveMaxTimeSec: number;
+  /** Number of candidate engine lines (MultiPV, 1..5) */
+  multiPv: number;
   showBestArrow: boolean;
   showPlayedArrow: boolean;
   autoAnalyze: boolean;

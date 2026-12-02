@@ -61,6 +61,7 @@ interface ReviewPanelProps {
   evaluatingVariation: boolean;
   progress: { current: number; total: number };
   analysisDepth: number;
+  multiPv: number;
   engineStatus: 'loading' | 'ready' | 'error';
   liveEval: PositionEval | null;
   retryState: RetryState | null;
@@ -68,6 +69,7 @@ interface ReviewPanelProps {
   soundEnabled: boolean;
   onStartAnalyze: () => void;
   onStopAnalyze: () => void;
+  onOpenEngineSettings: () => void;
   onSelectNode: (nodeId: string) => void;
   onSelectMainlinePly: (ply: number) => void;
   onPrev: () => void;
@@ -107,6 +109,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   evaluatingVariation,
   progress,
   analysisDepth,
+  multiPv,
   engineStatus,
   liveEval,
   retryState,
@@ -114,6 +117,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   soundEnabled,
   onStartAnalyze,
   onStopAnalyze,
+  onOpenEngineSettings,
   onSelectNode,
   onSelectMainlinePly,
   onPrev,
@@ -409,11 +413,16 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
         </div>
       </div>
 
-      {/* Slim Engine Progress Strip */}
+      {/* Slim Engine Progress & Identity Strip (Click to open engine settings!) */}
       <div className="engine-status-strip">
-        <div className="engine-pill">
+        <button
+          type="button"
+          className="engine-pill-btn"
+          onClick={onOpenEngineSettings}
+          title={t(locale, 'settingsTabEngine')}
+        >
           <Cpu size={12} />
-          <span>
+          <span className="tabular">
             {engineStatus === 'error'
               ? t(locale, 'errEngine')
               : engineStatus === 'loading'
@@ -425,12 +434,14 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                   depth: analysisDepth,
                 })
               : evaluatingVariation
-              ? t(locale, 'variationEvaluating')
+              ? `Stockfish 19 · ${t(locale, 'variationEvaluating')}`
+              : liveEval && liveEval.depth > 0
+              ? `Stockfish 19 · depth=${liveEval.depth}`
               : isComplete
               ? t(locale, 'analysisComplete', { depth: analysisDepth })
               : t(locale, 'engineReady')}
           </span>
-        </div>
+        </button>
         {hasAnalysis && summary && (
           <div className="mini-acc-pills tabular">
             <span className="mini-acc is-white">{summary.white.accuracy.toFixed(0)}%</span>
@@ -590,7 +601,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                 {/* Live Engine Candidate Lines (clickable to branch!) */}
                 {liveEval && liveEval.lines && liveEval.lines.length > 0 && !analyzing && (
                   <div className="engine-lines">
-                    {liveEval.lines.slice(0, 2).map((ln) => (
+                    {liveEval.lines.slice(0, multiPv).map((ln) => (
                       <button
                         key={ln.multipv}
                         type="button"

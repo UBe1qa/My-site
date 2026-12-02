@@ -149,11 +149,13 @@ export class StockfishEngine {
   }
 
   /**
-   * Evaluate a single FEN position up to target depth (with optional MultiPV).
+   * Evaluate a single FEN position by depth, movetimeMs, or infinite search (with optional MultiPV).
    */
   async evaluateFen(options: {
     fen: string;
-    depth: number;
+    depth?: number;
+    movetimeMs?: number;
+    infinite?: boolean;
     multiPv?: number;
     signal?: AbortSignal;
     onUpdate?: (evalData: PositionEval) => void;
@@ -161,7 +163,7 @@ export class StockfishEngine {
     await this.init();
     if (!this.worker) throw new Error('Engine not initialized');
 
-    const { fen, depth, multiPv = 1, signal, onUpdate } = options;
+    const { fen, depth = 14, movetimeMs, infinite = false, multiPv = 1, signal, onUpdate } = options;
     if (signal?.aborted) {
       throw new DOMException('Aborted', 'AbortError');
     }
@@ -256,7 +258,13 @@ export class StockfishEngine {
 
       this.send(`setoption name MultiPV value ${multiPv}`);
       this.send(`position fen ${fen}`);
-      this.send(`go depth ${depth}`);
+      if (infinite) {
+        this.send('go infinite');
+      } else if (movetimeMs && movetimeMs > 0) {
+        this.send(`go movetime ${Math.round(movetimeMs)}`);
+      } else {
+        this.send(`go depth ${depth}`);
+      }
     });
   }
 

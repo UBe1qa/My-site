@@ -721,10 +721,23 @@ a:focus-visible {
   color: var(--text-secondary);
 }
 
-.engine-pill {
+.engine-pill-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.engine-pill-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
 }
 
 .mini-acc-pills {
@@ -958,9 +971,11 @@ a:focus-visible {
 .engine-lines {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   padding-top: 7px;
   border-top: 1px solid var(--border-subtle);
+  max-height: 156px;
+  overflow-y: auto;
 }
 
 .engine-line-row {
@@ -1849,6 +1864,62 @@ a:focus-visible {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
+}
+
+.modal-tabs {
+  padding: 8px 16px;
+}
+
+.engine-identity-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
+.option-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.option-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.option-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.option-chip {
+  height: 34px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.option-chip:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.option-chip.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: #dbeafe;
 }
 
 .option-stack {
