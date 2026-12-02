@@ -74,6 +74,8 @@ export const App: React.FC = () => {
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [nodeEvals, setNodeEvals] = useState<Record<string, PositionEval>>({});
   const [nodeAnalyses, setNodeAnalyses] = useState<Record<string, MoveAnalysis>>({});
+  const nodeAnalysesRef = useRef(nodeAnalyses);
+  nodeAnalysesRef.current = nodeAnalyses;
   const [liveEval, setLiveEval] = useState<PositionEval | null>(null);
 
   // Interactive coaching & playback state
@@ -479,6 +481,9 @@ export const App: React.FC = () => {
             evalBefore,
             evalAfter,
             isCheckmateAfter: newNode.isCheckmate,
+            fenBefore: parentNode.fen,
+            prevAnalysis: nodeAnalysesRef.current[parentNode.id] ?? null,
+            prevUci: parentNode.uci ?? null,
           });
           setNodeAnalyses((prev) => ({
             ...prev,
@@ -629,7 +634,7 @@ export const App: React.FC = () => {
     }
     const isErr = (id: string) => {
       const cls = nodeAnalyses[id]?.classification;
-      return cls === 'blunder' || cls === 'mistake' || cls === 'inaccuracy';
+      return cls === 'blunder' || cls === 'mistake' || cls === 'inaccuracy' || cls === 'miss';
     };
     for (let i = curPly + 1; i < tree.mainlineIds.length; i++) {
       if (isErr(tree.mainlineIds[i])) {
@@ -755,8 +760,15 @@ export const App: React.FC = () => {
                 evalBefore: parentEval,
                 evalAfter: evAfter,
                 isCheckmateAfter: chess.isCheckmate(),
+                fenBefore: currentNode.fen,
+                prevUci: currentNode.uci ?? null,
               });
-              if (check.classification === 'best' || check.classification === 'excellent') {
+              if (
+                check.classification === 'best' ||
+                check.classification === 'excellent' ||
+                check.classification === 'great' ||
+                check.classification === 'brilliant'
+              ) {
                 playChessSound('correct', settings.soundEnabled);
                 const added = addOrGetChildMove(tree, currentNode.id, playedUci, 'user');
                 if (added) {

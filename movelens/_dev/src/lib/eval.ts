@@ -67,8 +67,47 @@ export function winLossToAccuracy(winLoss: number): number {
   return Math.max(0, Math.min(100, raw));
 }
 
+const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/**
+ * True when the played move gives up material on purpose: the moved piece (knight or bigger)
+ * can be taken on its new square for a net loss of at least 2 points, even counting one recapture.
+ */
+export function isSacrifice(fenBefore: string, uci: string): boolean {
+  try {
+    const chess = new Chess(fenBefore);
+    const from = uci.slice(0, 2);
+    const to = uci.slice(2, 4);
+    const moved = chess.get(from as never);
+    if (!moved || moved.type === 'p' || moved.type === 'k') return false;
+    const mv = chess.move({ from, to, promotion: uci[4] ?? 'q' });
+    if (!mv) return false;
+    const movedValue = PIECE_VALUE[moved.type];
+    const gained = mv.captured ? PIECE_VALUE[mv.captured] : 0;
+    if (gained >= movedValue) return false;
+
+    let worstNet = 0;
+    for (const reply of chess.moves({ verbose: true })) {
+      if (reply.to !== to || !reply.captured) continue;
+      const attackerValue = PIECE_VALUE[reply.piece];
+      chess.move(reply);
+      const canRecapture = chess
+        .moves({ verbose: true })
+        .some((m) => m.to === to && Boolean(m.captured));
+      chess.undo();
+      const net = movedValue - gained - (canRecapture ? attackerValue : 0);
+      if (net > worstNet) worstNet = net;
+    }
+    return worstNet >= 2;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Classify a move given pre-move eval, post-move eval, played UCI, and ply index.
+ * `fenBefore` enables the sacrifice check (brilliant); `prevAnalysis` (the opponent's move just
+ * before) enables "miss"; MultiPV lines in `evalBefore` enable the only-move check (great).
  */
 export function classifyMove(params: {
   ply: number;
@@ -77,8 +116,21 @@ export function classifyMove(params: {
   evalBefore: PositionEval;
   evalAfter: PositionEval;
   isCheckmateAfter: boolean;
+  fenBefore?: string;
+  prevAnalysis?: MoveAnalysis | null;
+  prevUci?: string | null;
 }): MoveAnalysis {
-  const { ply, moverColor, playedUci, evalBefore, evalAfter, isCheckmateAfter } = params;
+  const {
+    ply,
+    moverColor,
+    playedUci,
+    evalBefore,
+    evalAfter,
+    isCheckmateAfter,
+    fenBefore,
+    prevAnalysis,
+    prevUci,
+  } = params;
 
   const winPctBefore = scoreToMoverWinPct(evalBefore.score, moverColor);
   const winPctAfter = isCheckmateAfter
@@ -97,6 +149,24 @@ export function classifyMove(params: {
     classification = 'book';
   } else if (isTopMove || isCheckmateAfter || winLoss <= 1.2) {
     classification = 'best';
+    const secondLine = evalBefore.lines?.find((l) => l.multipv === 2);
+    const isRecapture =
+      Boolean(prevUci) && prevUci!.slice(2, 4) === playedUci.slice(2, 4);
+    if (
+      fenBefore &&
+      winPctAfter >= 45 &&
+      winPctBefore < 97 &&
+      isSacrifice(fenBefore, playedUci)
+    ) {
+      classification = 'brilliant';
+    } else if (
+      secondLine &&
+      !isRecapture &&
+      winPctAfter >= 40 &&
+      winPctAfter - scoreToMoverWinPct(secondLine.score, moverColor) >= 15
+    ) {
+      classification = 'great';
+    }
   } else if (winLoss <= 3.5) {
     classification = 'excellent';
   } else if (winLoss <= 6.5) {
@@ -107,6 +177,21 @@ export function classifyMove(params: {
     classification = 'mistake';
   } else {
     classification = 'blunder';
+  }
+
+  // Miss: the opponent just erred, and this move hands most of that gift back
+  // (but does not make things worse than before their error — that would stay a blunder etc.).
+  if (
+    prevAnalysis &&
+    (prevAnalysis.classification === 'mistake' || prevAnalysis.classification === 'blunder') &&
+    (classification === 'inaccuracy' || classification === 'mistake' || classification === 'blunder')
+  ) {
+    const beforeTheirError = 100 - prevAnalysis.winPctBefore;
+    const gift = winPctBefore - beforeTheirError;
+    const keptOfGift = winPctAfter - beforeTheirError;
+    if (gift >= 10 && winPctBefore >= 55 && keptOfGift <= gift * 0.4 && keptOfGift >= -5) {
+      classification = 'miss';
+    }
   }
 
   return {
@@ -126,13 +211,89 @@ export function classifyMove(params: {
 export function emptyCounts(): Record<MoveClassification, number> {
   return {
     book: 0,
+    brilliant: 0,
+    great: 0,
     best: 0,
     excellent: 0,
     good: 0,
     inaccuracy: 0,
     mistake: 0,
+    miss: 0,
     blunder: 0,
   };
+}
+
+/**
+ * Game accuracy, Lichess-style (volatility-weighted mean + harmonic mean of move accuracies) so that
+ * one blunder costs much more than in a plain average. Mix, harmonic floor and offset were fitted to
+ * 23 of the user's Chess.com games with published accuracies (2026-12-02, Stockfish 19 lite depth 14):
+ * plain average was +14 points too generous (RMSE 16); this is +1.3 (RMSE 7.8, median miss 4.9).
+ * Re-fit with `npx vite-node tools/calibrate.ts <games.json>`.
+ */
+export function gameAccuracy(moveAccs: number[], weights: number[]): number {
+  if (moveAccs.length === 0) return 0;
+  let wSum = 0;
+  let wAcc = 0;
+  let harmonicDen = 0;
+  for (let i = 0; i < moveAccs.length; i++) {
+    const w = weights[i] ?? 1;
+    wSum += w;
+    wAcc += w * moveAccs[i];
+    harmonicDen += 1 / Math.max(moveAccs[i], 10);
+  }
+  const weighted = wAcc / wSum;
+  const harmonic = moveAccs.length / harmonicDen;
+  const mixed = 0.3 * weighted + 0.7 * harmonic - 3;
+  return Math.round(Math.max(0, Math.min(100, mixed)) * 10) / 10;
+}
+
+/** Volatility weight per move: std-dev of White win% in a sliding window around it (Lichess). */
+function volatilityWeights(whiteWin: number[], moveCount: number): number[] {
+  const size = Math.max(2, Math.min(8, Math.floor(whiteWin.length / 10)));
+  const windows: number[][] = [];
+  const firstWindow = whiteWin.slice(0, size);
+  for (let i = 0; i < Math.min(size, whiteWin.length) - 2; i++) windows.push(firstWindow);
+  for (let i = 0; i + size <= whiteWin.length; i++) windows.push(whiteWin.slice(i, i + size));
+  const weights: number[] = [];
+  for (let i = 0; i < moveCount; i++) {
+    const win = windows[i] ?? windows[windows.length - 1] ?? [50];
+    const mean = win.reduce((a, b) => a + b, 0) / win.length;
+    const sd = Math.sqrt(win.reduce((a, b) => a + (b - mean) ** 2, 0) / win.length);
+    weights.push(Math.max(0.5, Math.min(12, sd)));
+  }
+  return weights;
+}
+
+const RATING_POINTS: Array<[number, number]> = [
+  [0, 250],
+  [40, 450],
+  [55, 700],
+  [65, 950],
+  [72, 1150],
+  [79, 1450],
+  [85, 1650],
+  [91, 1800],
+  [95, 2150],
+  [98, 2550],
+  [100, 2850],
+];
+
+/**
+ * Rough "level this game was played at" from accuracy (piecewise-linear, rounded to 50).
+ * Calibrated loosely against Chess.com game ratings; it is an estimate, not a rating.
+ */
+export function estimateRatingFromAccuracy(accuracy: number, moves: number): number | null {
+  if (moves < 6) return null;
+  const a = Math.max(0, Math.min(100, accuracy));
+  for (let i = 1; i < RATING_POINTS.length; i++) {
+    const [x1, y1] = RATING_POINTS[i];
+    const [x0, y0] = RATING_POINTS[i - 1];
+    if (a <= x1) {
+      const y = y0 + ((a - x0) / (x1 - x0)) * (y1 - y0);
+      return Math.round(y / 50) * 50;
+    }
+  }
+  return RATING_POINTS[RATING_POINTS.length - 1][1];
 }
 
 /**
@@ -150,12 +311,19 @@ export function computeGameSummary(
   const blackCounts = emptyCounts();
 
   let analyzedPlies = 0;
+  const whiteWin: number[] = [];
+  const whiteIdx: number[] = [];
+  const blackIdx: number[] = [];
 
   for (const node of plies) {
     if (node.ply === 0 || !node.color) continue;
     const analysis = analyses[node.ply];
     if (!analysis) continue;
     analyzedPlies++;
+    const toWhite = (v: number) => (node.color === 'w' ? v : 100 - v);
+    if (whiteWin.length === 0) whiteWin.push(toWhite(analysis.winPctBefore));
+    whiteWin.push(toWhite(analysis.winPctAfter));
+    (node.color === 'w' ? whiteIdx : blackIdx).push(whiteWin.length - 2);
 
     const phaseKey: 'opening' | 'middlegame' | 'endgame' =
       node.moveNumber <= 12 ? 'opening' : node.moveNumber <= 30 ? 'middlegame' : 'endgame';
@@ -178,9 +346,13 @@ export function computeGameSummary(
   };
 
   const avgOrNull = (arr: number[]): number | null => (arr.length === 0 ? null : avg(arr));
+  const allWeights = volatilityWeights(whiteWin, Math.max(0, whiteWin.length - 1));
+  const whiteAccuracy = gameAccuracy(whiteAccs, whiteIdx.map((i) => allWeights[i]));
+  const blackAccuracy = gameAccuracy(blackAccs, blackIdx.map((i) => allWeights[i]));
 
   const white: SideSummary = {
-    accuracy: avg(whiteAccs),
+    accuracy: whiteAccuracy,
+    estimatedRating: estimateRatingFromAccuracy(whiteAccuracy, whiteAccs.length),
     counts: whiteCounts,
     phases: {
       opening: avgOrNull(whitePhase.opening),
@@ -189,7 +361,8 @@ export function computeGameSummary(
     },
   };
   const black: SideSummary = {
-    accuracy: avg(blackAccs),
+    accuracy: blackAccuracy,
+    estimatedRating: estimateRatingFromAccuracy(blackAccuracy, blackAccs.length),
     counts: blackCounts,
     phases: {
       opening: avgOrNull(blackPhase.opening),
@@ -254,10 +427,13 @@ export const CLASSIFICATION_META: Record<
   { symbol: string; color: string; bg: string }
 > = {
   book: { symbol: 'B', color: '#C9A87C', bg: 'rgba(201, 168, 124, 0.16)' },
+  brilliant: { symbol: '!!', color: '#2DD4BF', bg: 'rgba(45, 212, 191, 0.18)' },
+  great: { symbol: '!', color: '#60A5FA', bg: 'rgba(96, 165, 250, 0.18)' },
   best: { symbol: '★', color: '#4ADE80', bg: 'rgba(74, 222, 128, 0.16)' },
-  excellent: { symbol: '!', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.16)' },
+  excellent: { symbol: '▲', color: '#A3E635', bg: 'rgba(163, 230, 53, 0.16)' },
   good: { symbol: '✓', color: '#94A3B8', bg: 'rgba(148, 163, 184, 0.14)' },
   inaccuracy: { symbol: '?!', color: '#FACC15', bg: 'rgba(250, 204, 21, 0.16)' },
   mistake: { symbol: '?', color: '#FB923C', bg: 'rgba(251, 146, 60, 0.18)' },
+  miss: { symbol: '⊘', color: '#F472B6', bg: 'rgba(244, 114, 182, 0.18)' },
   blunder: { symbol: '??', color: '#F87171', bg: 'rgba(248, 113, 113, 0.2)' },
 };

@@ -252,3 +252,28 @@ describe('variation tree and captured material', () => {
     expect(explanation).toContain('퀸');
   });
 });
+
+import { estimateRatingFromAccuracy, gameAccuracy, isSacrifice } from '../eval';
+
+describe('new review summary helpers', () => {
+  it('one blunder pulls game accuracy well below the plain average', () => {
+    const accs = [100, 100, 95, 98, 100, 92, 100, 5, 100, 100];
+    const plain = accs.reduce((a, b) => a + b, 0) / accs.length;
+    expect(gameAccuracy(accs, accs.map(() => 1))).toBeLessThan(plain - 15);
+    expect(gameAccuracy([100, 100, 100], [1, 1, 1])).toBeGreaterThan(95);
+  });
+
+  it('maps accuracy to a rough game level and skips very short games', () => {
+    expect(estimateRatingFromAccuracy(91, 20)).toBe(1800);
+    expect(estimateRatingFromAccuracy(60, 20)).toBeLessThan(estimateRatingFromAccuracy(80, 20)!);
+    expect(estimateRatingFromAccuracy(90, 3)).toBeNull();
+  });
+
+  it('detects a real piece sacrifice but not a safe or winning capture', () => {
+    // Bxf7+ in the Italian: bishop takes a pawn defended by the king
+    const italian = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3';
+    expect(isSacrifice(italian, 'c4f7')).toBe(true);
+    // Nc3 from the start: nothing can take it
+    expect(isSacrifice('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'b1c3')).toBe(false);
+  });
+});

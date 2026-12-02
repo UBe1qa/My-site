@@ -376,7 +376,8 @@ export class StockfishEngine {
         posEval = await this.evaluateFen({
           fen: node.fen,
           depth: effectiveDepth,
-          multiPv: 1,
+          // 2 lines so we can tell an "only move" (big gap to the 2nd best) from an ordinary best move
+          multiPv: 2,
           signal,
         });
       }
@@ -393,6 +394,9 @@ export class StockfishEngine {
           evalBefore,
           evalAfter: posEval,
           isCheckmateAfter: node.isCheckmate,
+          fenBefore: plies[i - 1].fen,
+          prevAnalysis: moveAnalyses[plies[i - 1].ply] ?? null,
+          prevUci: plies[i - 1].uci ?? null,
         });
         moveAnalyses[node.ply] = analysis;
         onMoveAnalyzed?.(analysis);

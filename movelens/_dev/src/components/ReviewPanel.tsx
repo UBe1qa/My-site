@@ -89,11 +89,15 @@ interface ReviewPanelProps {
 }
 
 const STAT_ORDER: MoveClassification[] = [
+  'brilliant',
+  'great',
+  'book',
   'best',
   'excellent',
   'good',
   'inaccuracy',
   'mistake',
+  'miss',
   'blunder',
 ];
 
@@ -181,7 +185,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
     if (!tree) return false;
     return tree.mainlineIds.some((id) => {
       const cls = nodeAnalyses[id]?.classification;
-      return cls === 'blunder' || cls === 'mistake' || cls === 'inaccuracy';
+      return cls === 'blunder' || cls === 'mistake' || cls === 'inaccuracy' || cls === 'miss';
     });
   }, [tree, nodeAnalyses]);
 

@@ -6,11 +6,14 @@ export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 
 export type MoveClassification =
   | 'book'
+  | 'brilliant'
+  | 'great'
   | 'best'
   | 'excellent'
   | 'good'
   | 'inaccuracy'
   | 'mistake'
+  | 'miss'
   | 'blunder';
 
 export interface EngineScore {
@@ -102,6 +105,8 @@ export interface PhaseAccuracy {
 
 export interface SideSummary {
   accuracy: number;
+  /** Rough rating this game was played at (from accuracy); null when too few moves. */
+  estimatedRating: number | null;
   counts: Record<MoveClassification, number>;
   phases: PhaseAccuracy;
 }

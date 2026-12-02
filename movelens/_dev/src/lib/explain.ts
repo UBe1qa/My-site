@@ -114,7 +114,7 @@ export function buildTacticalExplanation(params: {
   }
 
   // 4. For inaccuracy / mistake / blunder, inspect concrete tactical consequences
-  if (cls === 'blunder' || cls === 'mistake' || cls === 'inaccuracy') {
+  if (cls === 'blunder' || cls === 'mistake' || cls === 'inaccuracy' || cls === 'miss') {
     // Check if opponent's immediate engine reply wins a valuable piece
     const oppReply = inspectMoveCapture(node.fen, analysis.evalAfter.bestMove);
     if (oppReply.captured && oppReply.san && PIECE_VAL[oppReply.captured] >= 3) {
@@ -157,6 +157,15 @@ export function buildTacticalExplanation(params: {
   }
 
   // 5. Positive moves with concrete context
+  if (cls === 'brilliant' || cls === 'great') {
+    return locale === 'ko'
+      ? cls === 'brilliant'
+        ? '기물을 내주면서도 가장 강한 수를 찾았어요.'
+        : '이 수 말고는 모두 크게 나빠지는 국면에서 유일한 수를 찾았어요.'
+      : cls === 'brilliant'
+      ? 'Gives up material and is still the strongest move.'
+      : 'The only move that holds — everything else is much worse.';
+  }
   if (cls === 'best' || cls === 'excellent') {
     if (node.isCastle) {
       return locale === 'ko'
