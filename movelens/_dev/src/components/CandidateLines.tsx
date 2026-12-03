@@ -20,7 +20,7 @@ interface CandidateLinesProps {
   maxLines: number;
   /** The move actually played from this position in the game, if any. */
   playedUci?: string | null;
-  /** Phone: one tight line per candidate, no continuation. */
+  /** Phone: one tight line per candidate, the continuation as plain text beside the move. */
   compact?: boolean;
   onPlayLine: (uciMoves: string[]) => void;
   onPreview?: (preview: LinePreview | null) => void;
@@ -33,6 +33,14 @@ function scoreSide(score: EngineScore): 'white' | 'black' | 'even' {
   if (score.mate !== null && score.mate !== undefined) return score.mate > 0 ? 'white' : 'black';
   const cp = score.cp ?? 0;
   return cp > 15 ? 'white' : cp < -15 ? 'black' : 'even';
+}
+
+/** A mate says which side mates in words; a plain score keeps its sign. */
+function chipText(locale: Locale, score: EngineScore): string {
+  if (score.mate !== null && score.mate !== undefined && score.mate !== 0) {
+    return t(locale, score.mate > 0 ? 'clMateWhite' : 'clMateBlack', { n: Math.abs(score.mate) });
+  }
+  return formatScore(score);
 }
 
 /**
@@ -145,8 +153,26 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
                 <span className="cl-move">
                   <SanText san={ln.pvSan[0]} />
                 </span>
-                {played && <span className="cl-played">{t(locale, 'clPlayed')}</span>}
+                {played && (
+                  <span className="cl-played">{t(locale, compact ? 'clPlayedShort' : 'clPlayed')}</span>
+                )}
               </button>
+              {compact && len > 1 && (
+                <div className="cl-pv is-static" aria-hidden="true">
+                  {ln.pvSan.slice(1, len).map((san, j) => {
+                    const i = j + 1;
+                    const white = (mover === 'w') === (i % 2 === 0);
+                    const num = moveNumber + Math.floor((i + (mover === 'b' ? 1 : 0)) / 2);
+                    const prefix = white ? `${num}.` : i === 1 ? `${num}...` : '';
+                    return (
+                      <span key={i} className="cl-pv-move">
+                        {prefix && <span className="cl-pv-num tabular">{prefix}</span>}
+                        <SanText san={san} />
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
               {!compact && len > 1 && (
                 <div className="cl-pv">
                   {ln.pvSan.slice(1, len).map((san, j) => {
@@ -174,7 +200,7 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
                 </div>
               )}
               <span className={`cl-chip tabular is-${scoreSide(ln.score)}`}>
-                {formatScore(ln.score)}
+                {chipText(locale, ln.score)}
               </span>
             </div>
           );

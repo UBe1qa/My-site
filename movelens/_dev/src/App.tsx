@@ -656,10 +656,10 @@ export const App: React.FC = () => {
   }, [currentNodeId, selectNode, tree]);
 
   // Phone bottom bar: "next" always has somewhere to go, so the thumb never has to move.
-  // Stepping also puts the explanation back if the engine lines were open.
+  // The engine lines, once opened, stay open while stepping: they are a way of reviewing,
+  // not a one-off peek. Only the "explain" button (or autoplay) puts the explanation back.
   const handlePhoneNext = useCallback(() => {
     if (!tree) return;
-    setPhoneLinesOpen(false);
     if (retryState) {
       selectNode(getNextNodeId(tree, retryState.origNodeId) ?? retryState.origNodeId);
       return;
@@ -677,14 +677,12 @@ export const App: React.FC = () => {
   }, [retryState, tree]);
 
   const handlePhonePrev = useCallback(() => {
-    setPhoneLinesOpen(false);
     if (retryState) handleQuitRetry();
     else handlePrev();
   }, [handlePrev, handleQuitRetry, retryState]);
 
   const handlePhoneSelectNode = useCallback(
     (nodeId: string) => {
-      setPhoneLinesOpen(false);
       selectNode(nodeId);
     },
     [selectNode]
@@ -763,7 +761,6 @@ export const App: React.FC = () => {
   // (the reviewed move after "show best", the branch point after a free what-if).
   const handlePhoneBackToMainline = useCallback(() => {
     if (!tree) return;
-    setPhoneLinesOpen(false);
     const anchor = mainlineAnchorRef.current;
     if (anchor && tree.nodes[anchor]?.isMainline) {
       setAutoplay(false);
@@ -774,7 +771,6 @@ export const App: React.FC = () => {
   }, [handleBackToMainline, selectNode, tree]);
 
   const handlePhoneJumpNextError = useCallback(() => {
-    setPhoneLinesOpen(false);
     const outcome = handleJumpNextError();
     if (outcome === 'wrapped') showToast(t(locale, 'phErrorWrapped'));
     else if (outcome === 'none') showToast(t(locale, 'phErrorNone'));
@@ -1363,17 +1359,11 @@ export const App: React.FC = () => {
           onStartAnalyze={() => game && void startReviewForGame(game, settings.analysisDepth)}
           onStopAnalyze={stopReview}
           onSelectNode={handlePhoneSelectNode}
-          onSelectMainlinePly={(ply) => {
-            setPhoneLinesOpen(false);
-            handleSelectMainlinePly(ply);
-          }}
+          onSelectMainlinePly={handleSelectMainlinePly}
           onPrev={handlePhonePrev}
           onNext={handlePhoneNext}
           canNext={canNext}
-          onFirst={() => {
-            setPhoneLinesOpen(false);
-            handleFirst();
-          }}
+          onFirst={handleFirst}
           onToggleAutoplay={() => {
             setPhoneLinesOpen(false);
             setAutoplay((a) => !a);

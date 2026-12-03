@@ -2314,7 +2314,9 @@ html.ph-lock body {
 }
 
 .ph-score.is-on {
+  width: 50px;
   background: var(--accent-soft);
+  color: #8fb4ff;
 }
 
 .ph-lines {
@@ -2324,7 +2326,7 @@ html.ph-lock body {
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  padding: 5px 6px;
+  padding: 2px 5px;
 }
 
 .ph-lines-empty {
@@ -3162,12 +3164,13 @@ html.ph-lock .toast {
   }
 }
 
-/* Phone coach strip: one tight line per candidate, no continuation. */
+/* Phone coach strip: one tight line per candidate, its continuation as quiet text beside it. */
 .cl.is-compact {
   margin: 0;
   flex: 1;
   min-width: 0;
   min-height: 0;
+  gap: 0;
   justify-content: center;
 }
 
@@ -3177,15 +3180,21 @@ html.ph-lock .toast {
   border-radius: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
+  flex: 1;
   min-height: 0;
 }
 
 .cl.is-compact .cl-row,
 .cl.is-compact .cl-row.is-best {
-  grid-template-areas: 'main . chip';
-  min-height: 30px;
-  padding: 0 6px 0 8px;
+  grid-template-areas: 'main pv chip';
+  column-gap: 7px;
+  /* Rows share the strip: 26px each when three fit, never taller than 32px. */
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 32px;
+  padding: 0 4px 0 8px;
   border-top: 0;
   border-radius: 8px;
 }
@@ -3194,9 +3203,10 @@ html.ph-lock .toast {
   box-shadow: inset 3px 0 0 var(--cl-tone);
 }
 
+.cl.is-compact .cl-main,
 .cl.is-compact .cl-row:not(.is-best) .cl-main {
   padding-left: 0;
-  gap: 8px;
+  gap: 7px;
 }
 
 .cl.is-compact .cl-move,
@@ -3211,9 +3221,43 @@ html.ph-lock .toast {
   height: 15px;
 }
 
+.cl.is-compact .cl-played {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-secondary);
+}
+
+.cl.is-compact .cl-pv,
+.cl.is-compact .cl-row.is-best .cl-pv {
+  margin: 0;
+  padding: 0;
+  gap: 0 5px;
+  -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent);
+  mask-image: linear-gradient(90deg, #000 78%, transparent);
+}
+
+.cl.is-compact .cl-pv-move {
+  padding: 0;
+  gap: 2px;
+  font-size: 12.5px;
+  color: #aab3c2;
+  cursor: inherit;
+}
+
+.cl.is-compact .cl-pv-move .san-piece-icon {
+  width: 12px;
+  height: 12px;
+  opacity: 0.85;
+}
+
 .cl.is-compact .cl-chip {
   height: 22px;
-  min-width: 46px;
+  min-width: 44px;
+  padding: 0 6px;
+  font-size: 12.5px;
 }
 
 .board-container {

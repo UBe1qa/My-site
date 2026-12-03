@@ -14,6 +14,7 @@ import {
   GitBranch,
   ListTree,
   Menu,
+  MessageSquareText,
   Pause,
   Play,
   RefreshCw,
@@ -187,6 +188,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
   const sheetDragRef = useRef<number | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
   const [coachLines, setCoachLines] = useState(2);
+  const [lineRows, setLineRows] = useState(2);
   const [coachClamped, setCoachClamped] = useState(false);
   const coachTextRef = useRef<HTMLSpanElement | null>(null);
   const coachSlotRef = useRef<HTMLDivElement | null>(null);
@@ -208,6 +210,8 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
     const measure = () => {
       const h = el.getBoundingClientRect().height;
       setCoachLines(Math.max(2, Math.floor((h - 39) / 18)));
+      // Three engine rows need 26px each plus 2px between them and a little air around the list.
+      setLineRows(h >= 86 ? 3 : 2);
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
@@ -466,7 +470,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
               fen={props.fen}
               lines={lines}
               depth={0}
-              maxLines={Math.min(coachLines >= 3 ? 3 : 2, props.multiPv)}
+              maxLines={Math.min(lineRows, props.multiPv)}
               playedUci={playedUci}
               compact
               onPlayLine={(ucis) => ucis[0] && props.onPlayEngineMove(ucis[0])}
@@ -520,7 +524,12 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
           aria-pressed={showLines}
           aria-label={showLines ? t(locale, 'phLinesHide') : t(locale, 'phLinesShow')}
         >
-          <span className="ph-score-num tabular">{scoreText}</span>
+          {/* With the lines open every row already ends in its own score: no second number here. */}
+          {showLines ? (
+            <MessageSquareText size={19} aria-hidden="true" />
+          ) : (
+            <span className="ph-score-num tabular">{scoreText}</span>
+          )}
           <span className="ph-score-label">
             {showLines ? t(locale, 'phExplainLabel') : t(locale, 'phLinesLabel')}
           </span>

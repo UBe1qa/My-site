@@ -7,7 +7,8 @@
 ## 폴더
 - 루트(`.`) — Cloudflare Workers에 바로 올라가는 빌드 결과물(`index.html`, `assets/`, `stockfish/`, `icon.svg`, `manifest.webmanifest`, `sw.js`). 손으로 고치지 않고 `_dev/build.sh`로 갱신한다.
 - `_dev/` — React + TypeScript + Vite 소스.
-  - `src/lib/stockfish.ts` — Stockfish 19 lite-single WASM(1.8MB, 싱글스레드라 COOP/COEP 헤더 불필요) Web Worker 래퍼 + 전체 경기 순차 분석.
+  - `src/lib/stockfish.ts` — Stockfish 19 lite-single WASM(1.8MB, 싱글스레드라 COOP/COEP 헤더 불필요) Web Worker 래퍼. 전체 경기 분석은 `analyze.ts`에 맡긴다.
+  - `src/lib/analyze.ts` — 전체 경기 분석(`analyzePlies`). 얕은 탐색은 바로 다음 국면에서 보이는 것(두 수 뒤 메이트 등)을 놓치므로, 뒤 국면 4개의 점수를 앞 국면에 되돌려 반영한 뒤에 수를 판정하고(`refinePosition`), 부정확 이상으로 보이는 수는 비교 대상인 엔진 수와 그 수 자체를 2수 더 깊게 다시 본다. 판정은 엔진보다 3수 늦게 나온다.
   - `src/lib/tree.ts` — 트리 기반 기보(`MoveTree`, 분기 생성·탐색·삭제) 및 잡힌 기물·기물 점수차 계산.
   - `src/lib/explain.ts` — 메이트 허용·기물 상실·기물 획득 기회 놓침 등 구체적 전술 해설 생성기.
   - `src/lib/sound.ts` — Web Audio API 합성 체스 착수·캡처·체크·캐슬링·정답 효과음.
@@ -15,8 +16,9 @@
   - `src/lib/chesscom.ts` — Chess.com Public API(`api.chess.com/pub/player/{user}/games/...`) 연동.
   - `src/lib/pgn.ts` — `chess.js` PGN 파싱, `[%clk]` 남은 시간 추출, 오페라 게임 샘플.
   - `src/lib/share.ts` — 공유 URL(`?user=&game=` / `#pgn=`) 인코딩·디코딩.
-  - `src/components/` — `ChessBoard.tsx`(포인터 드래그·슬라이드 애니메이션), `ChessPieces.tsx`, `MiniPieceIcon.tsx`, `CapturedStrip.tsx`, `EvalBar.tsx`, `EvalChart.tsx`, `GameSidebar.tsx`(서랍형), `ReviewPanel.tsx`(PC·태블릿의 복기·리포트 2탭, 최선수 보기, 다시 두기), `MoveList.tsx`(기보 표와 분기 트리)·`ReportView.tsx`(리포트: 백·흑 맞대결 머리, 경기 흐름 그래프, 가운데 딱지 막대표, 핵심 장면 작은 보드)·`CandidateLines.tsx`(추천 수: 최선 수는 크게, 대안은 한 줄씩, 올리면 보드 미리 보기)는 PC 패널과 폰이 같이 쓴다, `MiniBoard.tsx`(FEN으로 그리는 작은 정지 보드), `PhoneReview.tsx`(폭 540px 이하 세로 폰 전용 한 화면 복기: 코치 말 띠·보드·기보 한 줄·아래 고정 버튼, 나머지는 서랍. `App.tsx`의 `useIsPhone`이 고른다), `SettingsModal.tsx`.
-  - `src/lib/__tests__/core.test.ts` — Vitest 단위 테스트 15개. `engine-race.test.ts` — 멈춘 탐색의 늦은 줄이 새 국면에 섞이지 않는지(가짜 워커).
+  - `src/components/` — `ChessBoard.tsx`(포인터 드래그·슬라이드 애니메이션), `ChessPieces.tsx`, `MiniPieceIcon.tsx`, `CapturedStrip.tsx`, `EvalBar.tsx`, `EvalChart.tsx`, `GameSidebar.tsx`(서랍형), `ReviewPanel.tsx`(PC·태블릿의 복기·리포트 2탭, 최선수 보기, 다시 두기), `MoveList.tsx`(기보 표와 분기 트리)·`ReportView.tsx`(리포트: 백·흑 맞대결 머리, 경기 흐름 그래프, 가운데 딱지 막대표, 핵심 장면 작은 보드)·`CandidateLines.tsx`(추천 수: 최선 수는 크게, 대안은 한 줄씩, 올리면 보드 미리 보기. 폰에서는 줄마다 이어지는 수를 옆에 붙인 얇은 줄, 한 번 켜면 수를 넘겨도 유지)는 PC 패널과 폰이 같이 쓴다, `MiniBoard.tsx`(FEN으로 그리는 작은 정지 보드), `PhoneReview.tsx`(폭 540px 이하 세로 폰 전용 한 화면 복기: 코치 말 띠·보드·기보 한 줄·아래 고정 버튼, 나머지는 서랍. `App.tsx`의 `useIsPhone`이 고른다), `SettingsModal.tsx`.
+  - `src/lib/__tests__/core.test.ts` — Vitest 단위 테스트. `engine-race.test.ts` — 멈춘 탐색의 늦은 줄이 새 국면에 섞이지 않는지(가짜 워커). `analyze.test.ts` — 샘플 경기의 깊이 10 엔진 답을 녹음한 `fixtures/opera-depth10.json`으로 15.Bxd7+가 블런더로 나오지 않는지(다시 녹음: `npx vite-node tools/record-fixture.ts src/lib/__tests__/fixtures/opera-depth10.json`).
+  - `tools/replay.ts` — Node에서 같은 엔진으로 경기들을 여러 깊이로 분석해 판정을 비교한다(분석 방식을 바꿀 때 깊이 18 결과와 견줘 본다). `tools/mkgames.ts` — 실수가 섞인 시험용 경기 만들기. `tools/calibrate.ts` — 정확도 식 맞추기.
 
 ## 명령어
 - 처음 1회: `cd movelens/_dev && npm ci`

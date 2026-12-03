@@ -104,6 +104,11 @@ export function isSacrifice(fenBefore: string, uci: string): boolean {
   }
 }
 
+/** 2 = winning, 1 = unclear, 0 = losing (mover's winning chance in %). */
+function outcomeBand(winPct: number): number {
+  return winPct >= 70 ? 2 : winPct >= 30 ? 1 : 0;
+}
+
 /**
  * Classify a move given pre-move eval, post-move eval, played UCI, and ply index.
  * `fenBefore` enables the sacrifice check (brilliant); `prevAnalysis` (the opponent's move just
@@ -119,6 +124,8 @@ export function classifyMove(params: {
   fenBefore?: string;
   prevAnalysis?: MoveAnalysis | null;
   prevUci?: string | null;
+  /** False when the game starts from a set-up position: then no move is opening theory. */
+  fromStandardStart?: boolean;
 }): MoveAnalysis {
   const {
     ply,
@@ -130,6 +137,7 @@ export function classifyMove(params: {
     fenBefore,
     prevAnalysis,
     prevUci,
+    fromStandardStart = true,
   } = params;
 
   const winPctBefore = scoreToMoverWinPct(evalBefore.score, moverColor);
@@ -145,25 +153,46 @@ export function classifyMove(params: {
   const accuracy = winLossToAccuracy(winLoss);
 
   let classification: MoveClassification;
-  if (ply <= 6 && winLoss <= 2.5) {
+  if (fromStandardStart && ply <= 6 && winLoss <= 2.5) {
     classification = 'book';
   } else if (isTopMove || isCheckmateAfter || winLoss <= 1.2) {
     classification = 'best';
-    const secondLine = evalBefore.lines?.find((l) => l.multipv === 2);
+    // The best move other than the one played (after the game analysis reorders lines, the played
+    // move can sit in either slot).
+    const secondLine = evalBefore.lines?.find(
+      (l) => l.pv[0] && l.pv[0].toLowerCase() !== playedUci.toLowerCase()
+    );
+    const secondWinPct = secondLine ? scoreToMoverWinPct(secondLine.score, moverColor) : null;
     const isRecapture =
       Boolean(prevUci) && prevUci!.slice(2, 4) === playedUci.slice(2, 4);
+    const matesAfter =
+      isCheckmateAfter ||
+      (evalAfter.score.mate !== null &&
+        (moverColor === 'w' ? evalAfter.score.mate > 0 : evalAfter.score.mate < 0));
+    const secondAlsoMates =
+      secondLine != null &&
+      secondLine.score.mate !== null &&
+      (moverColor === 'w' ? secondLine.score.mate > 0 : secondLine.score.mate < 0);
+    // A sacrifice counts when the game was not already decided, or when it forces mate where
+    // nothing else does.
+    const sacrificeMatters = winPctBefore < 97 || (matesAfter && !secondAlsoMates);
     if (
       fenBefore &&
       winPctAfter >= 45 &&
-      winPctBefore < 97 &&
+      sacrificeMatters &&
       isSacrifice(fenBefore, playedUci)
     ) {
       classification = 'brilliant';
     } else if (
-      secondLine &&
+      secondWinPct !== null &&
       !isRecapture &&
+      // Mate in one is easy to see; "the only move" is for moves that take finding.
+      !isCheckmateAfter &&
       winPctAfter >= 40 &&
-      winPctAfter - scoreToMoverWinPct(secondLine.score, moverColor) >= 15
+      winPctAfter - secondWinPct >= 15 &&
+      // ...and only when the next best move would have changed the result: from winning to
+      // unclear, or from holding to losing. Winning a lot instead of a bit less is just "best".
+      outcomeBand(secondWinPct) < outcomeBand(winPctAfter)
     ) {
       classification = 'great';
     }
@@ -290,7 +319,13 @@ export function classifyCandidate(
     0,
     scoreToMoverWinPct(best, moverColor) - scoreToMoverWinPct(candidate, moverColor)
   );
-  if (getsMated && loss <= 6.5) return 'good';
+  if (getsMated && loss <= 6.5) {
+    // Walking into a forced mate that the best move avoids is never "good", however lost it was.
+    const bestMate = best.mate;
+    const bestGetsMated =
+      bestMate !== null && bestMate !== undefined && (moverColor === 'w' ? bestMate < 0 : bestMate > 0);
+    return bestGetsMated ? 'good' : 'inaccuracy';
+  }
   if (loss <= 1.2) return 'best';
   if (loss <= 3.5) return 'excellent';
   if (loss <= 6.5) return 'good';
