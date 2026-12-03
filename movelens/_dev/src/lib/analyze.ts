@@ -182,6 +182,21 @@ function terminalEval(depth: number, score: EngineScore): PositionEval {
  * settled (a few plies behind the engine, see LOOKAHEAD_PLIES). Corrected position scores are
  * reported again through `onPositionEval`.
  */
+/** The starting position gets a lighter search so the first result shows up fast. */
+const firstPassDepth = (j: number, depth: number): number => (j === 0 ? Math.min(depth, 10) : depth);
+/** Two lines, so an "only move" (big gap to the second best) can be told from an ordinary best move. */
+const FIRST_PASS_LINES = 2;
+
+/** The searches the main pass will ask for, in order, so several engines can start on them ahead of it. */
+export function plannedSearches(
+  plies: PlyNode[],
+  depth: number
+): Array<{ fen: string; depth: number; multiPv: number }> {
+  return plies.flatMap((node, j) =>
+    node.isCheckmate || node.isDraw ? [] : [{ fen: node.fen, depth: firstPassDepth(j, depth), multiPv: FIRST_PASS_LINES }]
+  );
+}
+
 export async function analyzePlies(options: {
   plies: PlyNode[];
   depth: number;
@@ -341,9 +356,7 @@ export async function analyzePlies(options: {
     } else if (node.isDraw) {
       ev = terminalEval(depth, { cp: 0, mate: null });
     } else {
-      // The starting position gets a lighter search so the first result shows up fast.
-      // Two lines, so an "only move" (big gap to the second best) can be told from an ordinary best move.
-      ev = await evaluate(node.fen, j === 0 ? Math.min(depth, 10) : depth, 2);
+      ev = await evaluate(node.fen, firstPassDepth(j, depth), FIRST_PASS_LINES);
     }
     raw[j] = ev;
     setPosition(j, ev);
