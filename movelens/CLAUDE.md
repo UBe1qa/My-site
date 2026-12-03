@@ -8,7 +8,7 @@
 - 루트(`.`) — Cloudflare Workers에 바로 올라가는 빌드 결과물(`index.html`, `assets/`, `stockfish/`, `icon.svg`, `manifest.webmanifest`, `sw.js`). 손으로 고치지 않고 `_dev/build.sh`로 갱신한다.
 - `_dev/` — React + TypeScript + Vite 소스.
   - `src/lib/stockfish.ts` — Stockfish 19 lite-single WASM(1.8MB, 싱글스레드라 COOP/COEP 헤더 불필요) Web Worker 래퍼. 전체 경기 분석은 `analyze.ts`에 맡긴다.
-  - `src/lib/analyze.ts` — 전체 경기 분석(`analyzePlies`). 얕은 탐색은 바로 다음 국면에서 보이는 것(두 수 뒤 메이트 등)을 놓치므로, 뒤 국면 4개의 점수를 앞 국면에 되돌려 반영한 뒤에 수를 판정하고(`refinePosition`), 부정확 이상으로 보이는 수는 비교 대상인 엔진 수와 그 수 자체를 2수 더 깊게 다시 본다. 판정은 엔진보다 3수 늦게 나온다.
+  - `src/lib/analyze.ts` — 전체 경기 분석(`analyzePlies`). 얕은 탐색은 바로 다음 국면에서 보이는 것(두 수 뒤 메이트 등)을 놓치므로, 뒤 국면 4개의 점수를 앞 국면에 되돌려 반영한 뒤에 수를 판정하고(`refinePosition`), 깊이 14 미만(폰 기본 10)에서는 부정확 이상으로 보이는 수의 비교 대상인 엔진 수와 그 수 자체를 2수 더 깊게 다시 본다(깊이 14부터는 판정이 안 바뀌는데 시간만 두 배라 뺌, `CHECK_BELOW_DEPTH`). 판정은 엔진보다 3수 늦게 나온다.
   - `src/lib/tree.ts` — 트리 기반 기보(`MoveTree`, 분기 생성·탐색·삭제) 및 잡힌 기물·기물 점수차 계산.
   - `src/lib/explain.ts` — 메이트 허용·기물 상실·기물 획득 기회 놓침 등 구체적 전술 해설 생성기.
   - `src/lib/sound.ts` — Web Audio API 합성 체스 착수·캡처·체크·캐슬링·정답 효과음.

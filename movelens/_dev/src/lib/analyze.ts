@@ -26,6 +26,13 @@ export const VERIFY_EXTRA_DEPTH = 2;
 export const RECHECK_MIN_LOSS = 6.5;
 /** Extra depth for that second look (0 = off). */
 export const RECHECK_EXTRA_DEPTH = 2;
+/**
+ * Both checks are for shallow analyses only. Against depth 18 on the same 8 games, at depth 10 and
+ * 12 they halve the moves put on the wrong side of "mistake" (9 to 4) for about a sixth more time.
+ * At depth 14 they change nothing measurable (6 either way), while a search two plies deeper costs
+ * over three times a normal one there and doubled the time of a game full of mistakes.
+ */
+export const CHECK_BELOW_DEPTH = 14;
 /*
  * Measured 2026-12-03 on 8 games (660 moves) against the same method at depth 18
  * (`tools/replay.ts`): at depth 10 the plain forward method put 4 moves two steps off (a winning
@@ -39,6 +46,7 @@ export interface AnalysisTuning {
   verifyExtraDepth?: number;
   recheckMinLoss?: number;
   recheckExtraDepth?: number;
+  checkBelowDepth?: number;
 }
 
 const START_BOARD = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w';
@@ -192,6 +200,7 @@ export async function analyzePlies(options: {
   const verifyExtraDepth = options.tuning?.verifyExtraDepth ?? VERIFY_EXTRA_DEPTH;
   const recheckMinLoss = options.tuning?.recheckMinLoss ?? RECHECK_MIN_LOSS;
   const recheckExtraDepth = options.tuning?.recheckExtraDepth ?? RECHECK_EXTRA_DEPTH;
+  const checks = depth < (options.tuning?.checkBelowDepth ?? CHECK_BELOW_DEPTH);
   const rechecked: boolean[] = [];
   const n = plies.length;
   const total = Math.max(0, n - 1);
@@ -263,7 +272,7 @@ export async function analyzePlies(options: {
    * When the played move looks clearly worse than it, search that choice on its own first.
    */
   const verify = async (k: number) => {
-    if (k < 0 || k + 1 >= n || !cur[k + 1]) return;
+    if (!checks || k < 0 || k + 1 >= n || !cur[k + 1]) return;
     const played = plies[k + 1].uci;
     if (!played) return;
     const mover = moverAt(k);
