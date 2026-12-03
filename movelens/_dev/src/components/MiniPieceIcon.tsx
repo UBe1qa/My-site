@@ -5,13 +5,16 @@ interface MiniPieceIconProps {
   type: PieceType;
   size?: number;
   className?: string;
+  /** Side the piece belongs to: ivory for White, dark with a light rim for Black. Without it the icon takes the text colour. */
+  color?: 'w' | 'b' | null;
 }
 
 /**
- * Crisp monochrome inline SVG chess figurine (consistent across macOS, Windows, Android — never turns into emoji).
+ * Crisp inline SVG chess figurine (consistent across macOS, Windows, Android — never turns into emoji).
  */
 export const MiniPieceIcon: React.FC<MiniPieceIconProps> = React.memo(
-  ({ type, size = 14, className }) => {
+  ({ type, size = 14, className: base, color }) => {
+    const className = color ? `${base ?? ''} piece-${color}`.trim() : base;
     switch (type) {
       case 'k':
         return (
@@ -62,6 +65,8 @@ MiniPieceIcon.displayName = 'MiniPieceIcon';
 
 interface SanTextProps {
   san: string | null;
+  /** Side that plays the move, so the figurine shows whose piece it is. */
+  color?: 'w' | 'b' | null;
 }
 
 const SAN_TO_TYPE: Record<string, PieceType> = {
@@ -72,13 +77,13 @@ const SAN_TO_TYPE: Record<string, PieceType> = {
   N: 'n',
 };
 
-export const SanText: React.FC<SanTextProps> = ({ san }) => {
+export const SanText: React.FC<SanTextProps> = ({ san, color }) => {
   if (!san) return null;
   const pieceType = SAN_TO_TYPE[san[0]];
   if (!pieceType) return <>{san}</>;
   return (
     <span className="san-with-icon">
-      <MiniPieceIcon type={pieceType} size={13} className="san-piece-icon" />
+      <MiniPieceIcon type={pieceType} size={13} className="san-piece-icon" color={color} />
       <span>{san.slice(1)}</span>
     </span>
   );

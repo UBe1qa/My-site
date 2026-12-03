@@ -405,7 +405,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
               title={seeInReview}
             >
               <span className="tabular">{moveLabel(verdictMove!)}</span>
-              <SanText san={verdictMove!.san} />
+              <SanText san={verdictMove!.san} color={verdictMove!.color} />
             </button>
             {t(locale, turningPoint ? 'rpTurningPoint' : 'rpTiltedTail')}
           </>
@@ -473,7 +473,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
               >
                 {hoverCls && <MoveBadge cls={hoverCls} size={16} />}
                 <span className="tabular">{moveLabel(hoverNode)}</span>
-                <SanText san={hoverNode.san} />
+                <SanText san={hoverNode.san} color={hoverNode.color} />
                 {hoverEval && <b className="tabular">{formatScore(hoverEval.score)}</b>}
               </span>
             </>
@@ -581,12 +581,12 @@ export const ReportView: React.FC<ReportViewProps> = ({
                     </span>
                     <span className="rp-moment-move">
                       <span className="tabular">{moveLabel(node)}</span>
-                      <SanText san={node.san} />
+                      <SanText san={node.san} color={node.color} />
                     </span>
                     {analysis.classification !== 'brilliant' && analysis.bestMoveSan && (
                       <span className="rp-moment-best">
                         {t(locale, 'rpBestWas')}
-                        <SanText san={analysis.bestMoveSan} />
+                        <SanText san={analysis.bestMoveSan} color={node.color} />
                       </span>
                     )}
                   </span>
