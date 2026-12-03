@@ -137,7 +137,7 @@ export const MoveList: React.FC<MoveListProps> = ({
                       onClick={() => onSelectNode(vn.id)}
                     >
                       {prefix && <span className="var-move-num tabular">{prefix}</span>}
-                      <SanText san={vn.san} />
+                      <SanText san={vn.san} color={vn.color} />
                       {cls && cls !== 'good' && (
                         <MoveBadge cls={cls} size={15} className="var-move-glyph-badge" />
                       )}
@@ -236,7 +236,7 @@ const MoveCell: React.FC<MoveCellProps> = React.memo(
         onClick={() => onSelectNode(node.id)}
       >
         <span className="move-san">
-          <SanText san={node.san} />
+          <SanText san={node.san} color={node.color} />
           {showGlyph && cls && <MoveBadge cls={cls} size={16} className="move-glyph-badge" />}
         </span>
         {node.clock && <span className="move-clock tabular">{node.clock}</span>}

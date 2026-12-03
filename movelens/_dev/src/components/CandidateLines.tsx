@@ -151,7 +151,7 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
               >
                 <MoveBadge cls={cls} size={compact ? 18 : best ? 26 : 20} />
                 <span className="cl-move">
-                  <SanText san={ln.pvSan[0]} />
+                  <SanText san={ln.pvSan[0]} color={mover} />
                 </span>
                 {played && (
                   <span className="cl-played">{t(locale, compact ? 'clPlayedShort' : 'clPlayed')}</span>
@@ -167,7 +167,7 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
                     return (
                       <span key={i} className="cl-pv-move">
                         {prefix && <span className="cl-pv-num tabular">{prefix}</span>}
-                        <SanText san={san} />
+                        <SanText san={san} color={white ? 'w' : 'b'} />
                       </span>
                     );
                   })}
@@ -193,7 +193,7 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
                         }}
                       >
                         {prefix && <span className="cl-pv-num tabular">{prefix}</span>}
-                        <SanText san={san} />
+                        <SanText san={san} color={white ? 'w' : 'b'} />
                       </button>
                     );
                   })}
