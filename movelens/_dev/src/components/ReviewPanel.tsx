@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Play,
   Pause,
@@ -17,7 +17,6 @@ import {
   ArrowUpDown,
   Volume2,
   VolumeX,
-  X,
   GitBranch,
   BarChart2,
   Compass,
@@ -28,7 +27,6 @@ import type {
   GameSummary,
   Locale,
   MoveAnalysis,
-  MoveClassification,
   MoveNode,
   MoveTree,
   ParsedGame,
@@ -36,11 +34,12 @@ import type {
 } from '../types/chess';
 import { CLASSIFICATION_META, formatScore } from '../lib/eval';
 import { buildTacticalExplanation } from '../lib/explain';
-import { getFirstVariationLine } from '../lib/tree';
 import { classificationLabel, t } from '../i18n';
 import { EvalChart } from './EvalChart';
 import { SanText } from './MiniPieceIcon';
 import { MoveBadge } from './MoveBadge';
+import { MoveList } from './MoveList';
+import { ReportView, summaryIntroText } from './ReportView';
 
 export interface RetryState {
   parentId: string;
@@ -89,19 +88,6 @@ interface ReviewPanelProps {
   onDeleteVariation: (nodeId: string) => void;
 }
 
-const STAT_ORDER: MoveClassification[] = [
-  'brilliant',
-  'great',
-  'book',
-  'best',
-  'excellent',
-  'good',
-  'inaccuracy',
-  'mistake',
-  'miss',
-  'blunder',
-];
-
 export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   locale,
   game,
@@ -141,29 +127,6 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   onDeleteVariation,
 }) => {
   const [panelTab, setPanelTab] = useState<'review' | 'report'>('review');
-  const activeMoveRef = useRef<HTMLButtonElement | null>(null);
-  const moveListWrapRef = useRef<HTMLDivElement | null>(null);
-
-  // Keep the active move visible by scrolling the move list only. scrollIntoView would also
-  // scroll the page on phones, moving the next-move button out from under the thumb.
-  useEffect(() => {
-    const el = activeMoveRef.current;
-    const wrap = moveListWrapRef.current;
-    if (panelTab !== 'review' || !el || !wrap) return;
-    const elRect = el.getBoundingClientRect();
-    const wrapRect = wrap.getBoundingClientRect();
-    const margin = 6;
-    let delta = 0;
-    if (elRect.top < wrapRect.top + margin) {
-      delta = elRect.top - wrapRect.top - margin;
-    } else if (elRect.bottom > wrapRect.bottom - margin) {
-      delta = elRect.bottom - wrapRect.bottom + margin;
-    }
-    if (delta !== 0) {
-      wrap.scrollTo({ top: wrap.scrollTop + delta, behavior: 'smooth' });
-    }
-  }, [currentNodeId, panelTab]);
-
   // Build mainline ply maps for EvalChart
   const { mainlinePosEvals, mainlineAnalyses, currentMainlinePly } = useMemo(() => {
     const posMap: Record<number, PositionEval> = {};
@@ -189,34 +152,12 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
     };
   }, [tree, nodeEvals, nodeAnalyses, currentNodeId]);
 
-  const hasVariations = useMemo(() => {
-    if (!tree) return false;
-    return Object.values(tree.nodes).some((n) => !n.isMainline);
-  }, [tree]);
-
   const hasErrors = useMemo(() => {
     if (!tree) return false;
     return tree.mainlineIds.some((id) => {
       const cls = nodeAnalyses[id]?.classification;
       return cls === 'blunder' || cls === 'mistake' || cls === 'inaccuracy' || cls === 'miss';
     });
-  }, [tree, nodeAnalyses]);
-
-  const keyMoments = useMemo(() => {
-    if (!tree) return [];
-    const list: Array<{ node: MoveNode; analysis: MoveAnalysis }> = [];
-    for (const id of tree.mainlineIds) {
-      const n = tree.nodes[id];
-      const an = nodeAnalyses[id];
-      if (
-        n &&
-        an &&
-        (an.classification === 'blunder' || an.classification === 'mistake')
-      ) {
-        list.push({ node: n, analysis: an });
-      }
-    }
-    return list;
   }, [tree, nodeAnalyses]);
 
   if (!game || !tree) {
@@ -258,117 +199,10 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
         })
       : null;
 
-  // Build move rows from mainlineIds (skip root at index 0)
-  const moveRows: Array<{
-    moveNumber: number;
-    white?: MoveNode;
-    black?: MoveNode;
-    whiteVarRoots: string[];
-    blackVarRoots: string[];
-  }> = [];
-
-  for (let i = 1; i < tree.mainlineIds.length; i++) {
-    const node = tree.nodes[tree.mainlineIds[i]];
-    if (!node) continue;
-    const parent = node.parentId ? tree.nodes[node.parentId] : null;
-    const siblingVars = parent
-      ? parent.children.filter((cid) => cid !== node.id && !tree.nodes[cid]?.isMainline)
-      : [];
-
-    if (node.color === 'w') {
-      moveRows.push({
-        moveNumber: node.moveNumber,
-        white: node,
-        whiteVarRoots: siblingVars,
-        blackVarRoots: [],
-      });
-    } else {
-      const last = moveRows[moveRows.length - 1];
-      if (last && !last.black && last.moveNumber === node.moveNumber) {
-        last.black = node;
-        last.blackVarRoots = siblingVars;
-      } else {
-        moveRows.push({
-          moveNumber: node.moveNumber,
-          black: node,
-          whiteVarRoots: [],
-          blackVarRoots: siblingVars,
-        });
-      }
-    }
-  }
-
-  // Also check variations hung off the very last mainline node
-  const lastMainlineNode = tree.nodes[tree.mainlineIds[tree.mainlineIds.length - 1]];
-  const trailingVarRoots = lastMainlineNode
-    ? lastMainlineNode.children.filter((cid) => !tree.nodes[cid]?.isMainline)
-    : [];
-
   const progressPct =
     progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : 0;
 
-  const summaryIntro = (() => {
-    // A verdict on the whole game only makes sense once every move is analysed.
-    if (!summary || !isComplete) return '';
-    const avgAcc = (summary.white.accuracy + summary.black.accuracy) / 2;
-    if (avgAcc >= 84) return t(locale, 'summaryIntroHigh');
-    if (avgAcc >= 68) return t(locale, 'summaryIntroMid');
-    return t(locale, 'summaryIntroLow');
-  })();
-
-  const renderVariationBranches = (rootIds: string[]) => {
-    if (rootIds.length === 0) return null;
-    return (
-      <div className="var-branch-group">
-        {rootIds.map((vid) => {
-          const line = getFirstVariationLine(tree, vid);
-          if (line.length === 0) return null;
-          return (
-            <div key={vid} className="var-branch-row">
-              <div className="var-branch-line">
-                <GitBranch size={11} className="var-branch-icon" />
-                {line.map((vn, idx) => {
-                  const an = nodeAnalyses[vn.id];
-                  const cls = an?.classification;
-                  const isActive = currentNodeId === vn.id;
-                  const prefix =
-                    vn.color === 'w'
-                      ? `${vn.moveNumber}.`
-                      : idx === 0
-                      ? `${vn.moveNumber}...`
-                      : '';
-                  return (
-                    <button
-                      key={vn.id}
-                      ref={isActive ? activeMoveRef : undefined}
-                      type="button"
-                      className={`var-move-chip ${isActive ? 'is-active' : ''}`}
-                      onClick={() => onSelectNode(vn.id)}
-                    >
-                      {prefix && <span className="var-move-num tabular">{prefix}</span>}
-                      <SanText san={vn.san} />
-                      {cls && cls !== 'good' && (
-                        <MoveBadge cls={cls} size={15} className="var-move-glyph-badge" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                className="var-delete-btn"
-                onClick={() => onDeleteVariation(vid)}
-                title={t(locale, 'deleteVariation')}
-                aria-label={t(locale, 'deleteVariation')}
-              >
-                <X size={12} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
+  const summaryIntro = summaryIntroText(locale, summary);
 
   return (
     <div className="review-panel">
@@ -639,50 +473,14 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
           </div>
 
           {/* Tree Move List */}
-          <div className="move-list-wrap" ref={moveListWrapRef}>
-            <div className="move-list">
-              {moveRows.map((row) => (
-                <React.Fragment key={row.moveNumber}>
-                  <div className="move-pair-row">
-                    <span className="move-num tabular">{row.moveNumber}.</span>
-
-                    {row.white ? (
-                      <MoveCell
-                        node={row.white}
-                        analysis={nodeAnalyses[row.white.id]}
-                        active={currentNodeId === row.white.id}
-                        activeRef={activeMoveRef}
-                        onSelectNode={onSelectNode}
-                      />
-                    ) : (
-                      <span className="move-cell-empty" />
-                    )}
-
-                    {row.black ? (
-                      <MoveCell
-                        node={row.black}
-                        analysis={nodeAnalyses[row.black.id]}
-                        active={currentNodeId === row.black.id}
-                        activeRef={activeMoveRef}
-                        onSelectNode={onSelectNode}
-                      />
-                    ) : (
-                      <span className="move-cell-empty" />
-                    )}
-                  </div>
-
-                  {renderVariationBranches(row.whiteVarRoots)}
-                  {renderVariationBranches(row.blackVarRoots)}
-                </React.Fragment>
-              ))}
-
-              {renderVariationBranches(trailingVarRoots)}
-            </div>
-
-            {!hasVariations && (
-              <p className="sandbox-tip">{t(locale, 'sandboxTip')}</p>
-            )}
-          </div>
+          <MoveList
+            locale={locale}
+            tree={tree}
+            currentNodeId={currentNodeId}
+            nodeAnalyses={nodeAnalyses}
+            onSelectNode={onSelectNode}
+            onDeleteVariation={onDeleteVariation}
+          />
 
           {/* Bottom Chart + Playback Dock */}
           <div className="panel-bottom-dock">
@@ -778,186 +576,22 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
           </div>
         </>
       ) : (
-        /* Report Tab */
-        <div className="report-scroll">
-          {hasAnalysis && summary ? (
-            <>
-              <div className="report-card">
-                <p className="report-intro">{summaryIntro}</p>
-                <div className="accuracy-row">
-                  <div className="acc-side">
-                    <span className="acc-label truncate">{game.white}</span>
-                    <span className="acc-value is-white tabular">
-                      {summary.white.accuracy.toFixed(1)}%
-                    </span>
-                  </div>
-                  <span className="acc-center-label">{t(locale, 'accuracy')}</span>
-                  <div className="acc-side is-right">
-                    <span className="acc-label truncate">{game.black}</span>
-                    <span className="acc-value is-black tabular">
-                      {summary.black.accuracy.toFixed(1)}%
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Phase Accuracy */}
-              <div className="report-card">
-                <h3 className="report-card-title">{t(locale, 'phaseTitle')}</h3>
-                <div className="stats-table">
-                  {(
-                    [
-                      ['opening', 'phaseOpening'],
-                      ['middlegame', 'phaseMiddlegame'],
-                      ['endgame', 'phaseEndgame'],
-                    ] as const
-                  ).map(([key, labelKey]) => {
-                    const wv = summary.white.phases[key];
-                    const bv = summary.black.phases[key];
-                    return (
-                      <div key={key} className="stats-row">
-                        <span className="stats-num tabular">
-                          {wv !== null ? `${wv.toFixed(0)}%` : '—'}
-                        </span>
-                        <span className="stats-label">{t(locale, labelKey)}</span>
-                        <span className="stats-num is-right tabular">
-                          {bv !== null ? `${bv.toFixed(0)}%` : '—'}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Classification Counts */}
-              <div className="report-card">
-                <div className="stats-table">
-                  {STAT_ORDER.map((cls) => {
-                    const wCount = summary.white.counts[cls];
-                    const bCount = summary.black.counts[cls];
-                    return (
-                      <div key={cls} className="stats-row">
-                        <span className="stats-num tabular">{wCount}</span>
-                        <span className="stats-label">
-                          <MoveBadge cls={cls} size={18} />
-                          {classificationLabel(locale, cls)}
-                        </span>
-                        <span className="stats-num is-right tabular">{bCount}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Key Moments Jump List */}
-              <div className="report-card">
-                <h3 className="report-card-title">{t(locale, 'keyMomentsTitle')}</h3>
-                {keyMoments.length === 0 ? (
-                  <p className="report-muted">{t(locale, 'noKeyMoments')}</p>
-                ) : (
-                  <div className="key-moments-list">
-                    {keyMoments.map(({ node, analysis }) => {
-                      const meta = CLASSIFICATION_META[analysis.classification];
-                      return (
-                        <button
-                          key={node.id}
-                          type="button"
-                          className="key-moment-row"
-                          onClick={() => {
-                            onSelectNode(node.id);
-                            setPanelTab('review');
-                          }}
-                        >
-                          <span
-                            className="cls-pill"
-                            style={{ color: meta.color, backgroundColor: meta.bg }}
-                          >
-                            <MoveBadge cls={analysis.classification} size={18} />
-                            {classificationLabel(locale, analysis.classification)}
-                          </span>
-                          <span className="key-moment-move">
-                            <span className="tabular">
-                              {node.color === 'w'
-                                ? `${node.moveNumber}. `
-                                : `${node.moveNumber}... `}
-                            </span>
-                            <SanText san={node.san} />
-                          </span>
-                          <span className="key-moment-best">
-                            {analysis.bestMoveSan ? (
-                              <>
-                                → <SanText san={analysis.bestMoveSan} />
-                              </>
-                            ) : (
-                              ''
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="empty-state">
-              <p className="empty-desc">
-                {analyzing
-                  ? t(locale, 'analyzingProgress', {
-                      current: progress.current,
-                      total: progress.total,
-                      depth: analysisDepth,
-                    })
-                  : t(locale, 'startReview')}
-              </p>
-              {!analyzing && (
-                <button type="button" className="btn btn-primary" onClick={onStartAnalyze}>
-                  <Play size={14} />
-                  <span>{t(locale, 'startReview')}</span>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        <ReportView
+          locale={locale}
+          game={game}
+          tree={tree}
+          summary={summary}
+          nodeAnalyses={nodeAnalyses}
+          analyzing={analyzing}
+          progress={progress}
+          analysisDepth={analysisDepth}
+          onStartAnalyze={onStartAnalyze}
+          onPickNode={(id) => {
+            onSelectNode(id);
+            setPanelTab('review');
+          }}
+        />
       )}
     </div>
   );
 };
-
-interface MoveCellProps {
-  node: MoveNode;
-  analysis?: MoveAnalysis;
-  active: boolean;
-  activeRef: React.MutableRefObject<HTMLButtonElement | null>;
-  onSelectNode: (nodeId: string) => void;
-}
-
-const MoveCell: React.FC<MoveCellProps> = React.memo(({ node, analysis, active, activeRef, onSelectNode }) => {
-  const cls = analysis?.classification;
-  const showGlyph =
-    cls === 'brilliant' ||
-    cls === 'great' ||
-    cls === 'miss' ||
-    cls === 'blunder' ||
-    cls === 'mistake' ||
-    cls === 'inaccuracy' ||
-    cls === 'best' ||
-    cls === 'book';
-
-  return (
-    <button
-      ref={active ? activeRef : undefined}
-      type="button"
-      className={`move-cell ${active ? 'is-active' : ''}`}
-      onClick={() => onSelectNode(node.id)}
-    >
-      <span className="move-san">
-        <SanText san={node.san} />
-        {showGlyph && cls && <MoveBadge cls={cls} size={16} className="move-glyph-badge" />}
-      </span>
-      {node.clock && <span className="move-clock tabular">{node.clock}</span>}
-    </button>
-  );
-});
-
-MoveCell.displayName = 'MoveCell';
