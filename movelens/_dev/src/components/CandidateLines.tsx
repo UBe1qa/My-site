@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { EngineLine, EngineScore, Locale } from '../types/chess';
 import { CLASSIFICATION_META, classifyCandidate, formatScore } from '../lib/eval';
@@ -28,13 +28,6 @@ interface CandidateLinesProps {
 
 const MAX_PV = 9;
 
-function scoreLabel(locale: Locale, score: EngineScore): string {
-  if (score.mate !== null && score.mate !== undefined) {
-    return t(locale, 'clMateIn', { n: Math.abs(score.mate) });
-  }
-  return formatScore(score);
-}
-
 /** Who the score favours: decides whether the score chip is ivory, ink or neutral. */
 function scoreSide(score: EngineScore): 'white' | 'black' | 'even' {
   if (score.mate !== null && score.mate !== undefined) return score.mate > 0 ? 'white' : 'black';
@@ -63,8 +56,14 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
   const mover: 'w' | 'b' = parts[1] === 'b' ? 'b' : 'w';
   const moveNumber = Number(parts[5]) || 1;
 
+  // While the pointer is on the list the rows hold still: the engine keeps thinking, but a row
+  // never changes under the cursor and a previewed position always matches the text.
+  const [held, setHeld] = useState<EngineLine[] | null>(null);
+  useEffect(() => setHeld(null), [fen]);
+  const liveLines = held ?? lines;
+
   const rows = useMemo(() => {
-    const shown = lines
+    const shown = liveLines
       .filter((ln) => ln.pv.length > 0 && ln.pvSan.length > 0)
       .slice()
       .sort((a, b) => a.multipv - b.multipv)
@@ -76,7 +75,7 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
       best: idx === 0,
       len: Math.min(ln.pv.length, ln.pvSan.length, MAX_PV),
     }));
-  }, [lines, maxLines, mover]);
+  }, [liveLines, maxLines, mover]);
 
   if (rows.length === 0) return null;
 
@@ -114,12 +113,19 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
           <span className="cl-title">
             {t(locale, mover === 'w' ? 'clTitleWhite' : 'clTitleBlack')}
           </span>
-          {depth > 0 && (
+          {depth > 0 && depth < 100 && (
             <span className="cl-depth tabular">{t(locale, 'clDepth', { depth })}</span>
           )}
         </div>
       )}
-      <div className="cl-rows" onMouseLeave={() => onPreview?.(null)}>
+      <div
+        className="cl-rows"
+        onMouseEnter={() => setHeld(lines)}
+        onMouseLeave={() => {
+          setHeld(null);
+          onPreview?.(null);
+        }}
+      >
         {rows.map(({ line: ln, cls, best, len }) => {
           const played = Boolean(playedUci) && playedUci!.toLowerCase() === ln.pv[0].toLowerCase();
           return (
@@ -133,10 +139,7 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
               <button
                 type="button"
                 className="cl-main"
-                aria-label={`${ln.pvSan[0]} ${classificationLabel(locale, cls)} ${scoreLabel(
-                  locale,
-                  ln.score
-                )}`}
+                aria-label={`${ln.pvSan[0]} ${classificationLabel(locale, cls)} ${formatScore(ln.score)}`}
               >
                 <MoveBadge cls={cls} size={compact ? 18 : best ? 26 : 20} />
                 <span className="cl-move">
@@ -171,7 +174,7 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
                 </div>
               )}
               <span className={`cl-chip tabular is-${scoreSide(ln.score)}`}>
-                {scoreLabel(locale, ln.score)}
+                {formatScore(ln.score)}
               </span>
             </div>
           );

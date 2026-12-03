@@ -55,6 +55,42 @@ export function summaryIntroText(locale: Locale, summary: GameSummary | null): s
   return t(locale, 'summaryIntroLow');
 }
 
+const TURNING_CLASSES = new Set<MoveClassification>(['blunder', 'mistake', 'miss']);
+
+/** The single mainline move that cost the most, if any move cost enough to decide the game. */
+export function findTurningPoint(
+  tree: MoveTree,
+  nodeAnalyses: Record<string, MoveAnalysis>
+): MoveNode | null {
+  let worst: MoveNode | null = null;
+  let worstLoss = 0;
+  for (const id of tree.mainlineIds) {
+    const node = tree.nodes[id];
+    const an = nodeAnalyses[id];
+    if (!node || node.ply <= 0 || !an || !TURNING_CLASSES.has(an.classification)) continue;
+    if (an.winLoss > worstLoss) {
+      worst = node;
+      worstLoss = an.winLoss;
+    }
+  }
+  return worst && worstLoss >= 15 ? worst : null;
+}
+
+const moveLabel = (n: MoveNode) => (n.color === 'w' ? `${n.moveNumber}. ` : `${n.moveNumber}... `);
+
+/** The verdict as plain text, so every place that sums the game up says the same thing. */
+export function gameVerdictText(
+  locale: Locale,
+  tree: MoveTree | null,
+  summary: GameSummary | null,
+  nodeAnalyses: Record<string, MoveAnalysis>
+): string {
+  const intro = summaryIntroText(locale, summary);
+  if (!intro || !tree) return intro;
+  const turning = findTurningPoint(tree, nodeAnalyses);
+  return turning ? `${moveLabel(turning)}${turning.san}${t(locale, 'rpTurningPoint')}` : intro;
+}
+
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -202,14 +238,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
   }, [mainline, nodeAnalyses]);
 
   // The single move that cost the most, for the one-line verdict.
-  const turningPoint = useMemo(() => {
-    let worst: { node: MoveNode; analysis: MoveAnalysis } | null = null;
-    for (const m of moments) {
-      if (m.analysis.classification === 'brilliant') continue;
-      if (!worst || m.analysis.winLoss > worst.analysis.winLoss) worst = m;
-    }
-    return worst && worst.analysis.winLoss >= 15 ? worst : null;
-  }, [moments]);
+  const turningPoint = useMemo(() => findTurningPoint(tree, nodeAnalyses), [tree, nodeAnalyses]);
 
   // Scrubbing the graph: which move the pointer is over.
   const [hoverPly, setHoverPly] = useState<number | null>(null);
@@ -276,7 +305,8 @@ export const ReportView: React.FC<ReportViewProps> = ({
     ...STAT_ORDER.map((c) => Math.max(summary.white.counts[c], summary.black.counts[c]))
   );
 
-  const moveLabel = (n: MoveNode) => (n.color === 'w' ? `${n.moveNumber}. ` : `${n.moveNumber}... `);
+
+  const seeInReview = t(locale, 'rpSeeInReview');
 
   const verdict = !complete
     ? t(locale, 'rpFilling', { current: summary.analyzedPlies, total: summary.totalPlies })
@@ -328,10 +358,11 @@ export const ReportView: React.FC<ReportViewProps> = ({
             <button
               type="button"
               className="rp-verdict-move"
-              onClick={() => onPickNode(turningPoint!.node.id)}
+              onClick={() => onPickNode(turningPoint!.id)}
+              title={seeInReview}
             >
-              <span className="tabular">{moveLabel(turningPoint!.node)}</span>
-              <SanText san={turningPoint!.node.san} />
+              <span className="tabular">{moveLabel(turningPoint!)}</span>
+              <SanText san={turningPoint!.san} />
             </button>
             {t(locale, 'rpTurningPoint')}
           </>
@@ -339,6 +370,10 @@ export const ReportView: React.FC<ReportViewProps> = ({
       </p>
 
       <div className="rp-story">
+        <div className="rp-story-head">
+          <h3 className="rp-h">{t(locale, 'rpFlowTitle')}</h3>
+          <span className="rp-story-hint">{t(locale, 'rpFlowHint')}</span>
+        </div>
         <div
           className="rp-graph"
           onMouseMove={(e) => setHoverPly(plyAt(e))}
@@ -390,7 +425,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
               <span
                 className="rp-scrub-tip"
                 style={{
-                  left: `${Math.max(16, Math.min(84, (hoverNode.ply / totalPlies) * 100))}%`,
+                  left: `${Math.max(18, Math.min(80, (hoverNode.ply / totalPlies) * 100))}%`,
                 }}
               >
                 {hoverCls && <MoveBadge cls={hoverCls} size={16} />}
@@ -411,9 +446,9 @@ export const ReportView: React.FC<ReportViewProps> = ({
               <div key={key} className="rp-phase" style={{ flexGrow: span }}>
                 <span className="rp-phase-name">{t(locale, label)}</span>
                 <span className="rp-phase-nums tabular">
-                  <span className="side-dot is-white" />
+                  <span className="rp-phase-side">{t(locale, 'white')}</span>
                   {wv !== null ? wv.toFixed(0) : '–'}
-                  <span className="side-dot is-black" />
+                  <span className="rp-phase-side">{t(locale, 'black')}</span>
                   {bv !== null ? bv.toFixed(0) : '–'}
                 </span>
               </div>
@@ -434,6 +469,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
               className={`rp-bf-cell ${sideColor === 'w' ? 'is-left' : 'is-right'}`}
               disabled={count === 0}
               onClick={() => pickCount(sideColor, cls)}
+              title={count > 0 ? seeInReview : undefined}
               aria-label={`${sideColor === 'w' ? game.white : game.black} ${label} ${count}`}
             >
               <span className="rp-bf-track">
@@ -480,6 +516,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
                   className="rp-moment"
                   style={{ '--rp-tone': color } as React.CSSProperties}
                   onClick={() => onPickNode(node.id)}
+                  title={seeInReview}
                 >
                   <span className="rp-moment-board">
                     <MiniBoard

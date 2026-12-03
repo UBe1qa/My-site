@@ -282,10 +282,15 @@ export function classifyCandidate(
   isFirst: boolean
 ): MoveClassification {
   if (isFirst) return 'best';
+  // An alternative that still gets the mover mated is never dressed up as a fine move.
+  const mate = candidate.mate;
+  const getsMated =
+    mate !== null && mate !== undefined && (moverColor === 'w' ? mate < 0 : mate > 0);
   const loss = Math.max(
     0,
     scoreToMoverWinPct(best, moverColor) - scoreToMoverWinPct(candidate, moverColor)
   );
+  if (getsMated && loss <= 6.5) return 'good';
   if (loss <= 1.2) return 'best';
   if (loss <= 3.5) return 'excellent';
   if (loss <= 6.5) return 'good';

@@ -54,7 +54,7 @@ import { CapturedStrip } from './CapturedStrip';
 import { SanText } from './MiniPieceIcon';
 import { MoveBadge } from './MoveBadge';
 import { MoveList } from './MoveList';
-import { ReportView, summaryIntroText } from './ReportView';
+import { ReportView, gameVerdictText } from './ReportView';
 import type { RetryState } from './ReviewPanel';
 
 export interface PhonePlayer {
@@ -389,7 +389,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
       coachText = `${t(locale, 'phAccuracyLine', {
         w: summary.white.accuracy.toFixed(0),
         b: summary.black.accuracy.toFixed(0),
-      })} ${summaryIntroText(locale, summary)}`;
+      })} ${gameVerdictText(locale, tree, summary, nodeAnalyses)}`;
     } else {
       coachText = game.opening || t(locale, 'sandboxTip');
     }
@@ -919,7 +919,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
       {sheet && game && tree && (
         <div className="ph-sheet-backdrop" onClick={() => setSheet(null)}>
           <div
-            className="ph-sheet"
+            className={`ph-sheet ${sheet === 'report' ? 'is-tall' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-label={t(locale, 'phSheet')}
@@ -1038,7 +1038,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
               )}
             </div>
 
-            <div className="ph-tools">
+            <div className="ph-tools" hidden={sheet === 'report'}>
               <button
                 type="button"
                 className="ph-tool"

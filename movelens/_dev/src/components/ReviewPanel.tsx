@@ -42,7 +42,7 @@ import { EvalChart } from './EvalChart';
 import { SanText } from './MiniPieceIcon';
 import { MoveBadge } from './MoveBadge';
 import { MoveList } from './MoveList';
-import { ReportView, summaryIntroText } from './ReportView';
+import { ReportView, gameVerdictText } from './ReportView';
 
 export interface RetryState {
   parentId: string;
@@ -232,7 +232,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   const progressPct =
     progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : 0;
 
-  const summaryIntro = summaryIntroText(locale, summary);
+  const summaryIntro = gameVerdictText(locale, tree, summary, nodeAnalyses);
 
   return (
     <div className="review-panel">
@@ -315,7 +315,9 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
               : evaluatingVariation
               ? `Stockfish 19 · ${t(locale, 'variationEvaluating')}`
               : liveEval && liveEval.depth > 0
-              ? `Stockfish 19 · depth=${liveEval.depth}`
+              ? liveEval.depth < 100
+                ? `Stockfish 19 · depth=${liveEval.depth}`
+                : 'Stockfish 19'
               : isComplete
               ? t(locale, 'analysisComplete', { depth: analysisDepth })
               : t(locale, 'engineReady')}
