@@ -1,5 +1,6 @@
 import type { EngineLine, EngineScore, PlyNode, PositionEval } from '../types/chess';
-import { analyzePlies } from './analyze';
+import { analyzePlies, plannedSearches } from './analyze';
+import { analysisEngineCount, createSearchPool } from './pool';
 import { normalizeScoreToWhite, uciListToSan, uciToSan } from './eval';
 import type { MoveAnalysis } from '../types/chess';
 
@@ -45,6 +46,8 @@ export function parseUciInfoLine(line: string, sideToMove: 'w' | 'b'): ParsedInf
   };
 }
 
+/** Extra engines of a whole-game analysis are let go this long after it ends (they hold memory). */
+const HELPER_RELEASE_MS = 60_000;
 /** How often a running search reports progress to the screen. */
 const LIVE_UPDATE_INTERVAL_MS = 200;
 
@@ -62,6 +65,11 @@ export class StockfishEngine {
   private searching = false;
   private idleWaiters: Array<() => void> = [];
   private readyWaiters: Array<() => void> = [];
+  /** Extra engines that share a whole-game analysis with this one. */
+  private helpers: StockfishEngine[] = [];
+  private helperReleaseTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly hashMb = 32) {}
 
   async init(): Promise<void> {
     if (this.ready && this.worker) return;
@@ -86,7 +94,7 @@ export class StockfishEngine {
             if (!this.ready) {
               if (line === 'uciok' && !gotUciOk) {
                 gotUciOk = true;
-                worker.postMessage('setoption name Hash value 32');
+                worker.postMessage(`setoption name Hash value ${this.hashMb}`);
                 worker.postMessage('isready');
               } else if (line === 'readyok') {
                 clearTimeout(timeout);
@@ -167,7 +175,26 @@ export class StockfishEngine {
     }
   }
 
+  private releaseHelpers(): void {
+    if (this.helperReleaseTimer !== null) {
+      clearTimeout(this.helperReleaseTimer);
+      this.helperReleaseTimer = null;
+    }
+    const helpers = this.helpers;
+    this.helpers = [];
+    helpers.forEach((h) => h.terminate());
+  }
+
+  /** Forget the previous game (clears the engine's memory of earlier searches). */
+  private async newGame(): Promise<void> {
+    await this.init();
+    await this.waitUntilIdle();
+    this.send('ucinewgame');
+    await this.waitForReady();
+  }
+
   terminate(): void {
+    this.releaseHelpers();
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;
@@ -346,12 +373,16 @@ export class StockfishEngine {
   }
 
   /**
-   * Sequentially analyze all plies of a game and emit each MoveAnalysis as soon as ready.
+   * Analyze all plies of a game and emit each MoveAnalysis as soon as ready.
+   * The positions are searched by several engines side by side (as many as the device has cores
+   * to spare); the verdicts still come out in game order.
    */
   async analyzeGame(options: {
     plies: PlyNode[];
     depth: number;
     signal?: AbortSignal;
+    /** How many engines to use (this one included). Default: what the device can spare. */
+    engines?: number;
     onPositionEval?: (ply: number, posEval: PositionEval) => void;
     onMoveAnalyzed?: (analysis: MoveAnalysis) => void;
     onProgress?: (current: number, total: number) => void;
@@ -360,19 +391,36 @@ export class StockfishEngine {
     moveAnalyses: Record<number, MoveAnalysis>;
   }> {
     const { plies, depth, signal, onPositionEval, onMoveAnalyzed, onProgress } = options;
-    await this.init();
-    await this.waitUntilIdle();
-    this.send('ucinewgame');
-    await this.waitForReady();
+    const planned = plannedSearches(plies, depth);
+    const count = Math.max(1, Math.min(options.engines ?? analysisEngineCount(), planned.length));
+    if (this.helperReleaseTimer !== null) {
+      clearTimeout(this.helperReleaseTimer);
+      this.helperReleaseTimer = null;
+    }
+    while (this.helpers.length < count - 1) this.helpers.push(new StockfishEngine(16));
 
-    return analyzePlies({
-      plies,
-      depth,
-      signal,
-      evaluate: (fen, d, multiPv) => this.evaluateFen({ fen, depth: d, multiPv, signal }),
-      onPositionEval,
-      onMoveAnalyzed,
-      onProgress,
-    });
+    const pool = createSearchPool(planned);
+    const join = async (engine: StockfishEngine) => {
+      await engine.newGame();
+      pool.addWorker((fen, d, multiPv) => engine.evaluateFen({ fen, depth: d, multiPv, signal }));
+    };
+    try {
+      await join(this);
+      // A helper that cannot start just does not help; the analysis goes on without it.
+      for (const helper of this.helpers.slice(0, count - 1)) join(helper).catch(() => {});
+      return await analyzePlies({
+        plies,
+        depth,
+        signal,
+        evaluate: pool.evaluate,
+        onPositionEval,
+        onMoveAnalyzed,
+        onProgress,
+      });
+    } finally {
+      pool.close();
+      this.helpers.forEach((h) => h.stop());
+      this.helperReleaseTimer = setTimeout(() => this.releaseHelpers(), HELPER_RELEASE_MS);
+    }
   }
 }
