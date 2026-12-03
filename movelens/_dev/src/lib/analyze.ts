@@ -27,10 +27,11 @@ export const RECHECK_MIN_LOSS = 6.5;
 /** Extra depth for that second look (0 = off). */
 export const RECHECK_EXTRA_DEPTH = 2;
 /**
- * Both checks are for shallow analyses only. Against depth 18 on the same 8 games, at depth 10 and
- * 12 they halve the moves put on the wrong side of "mistake" (9 to 4) for about a sixth more time.
- * At depth 14 they change nothing measurable (6 either way), while a search two plies deeper costs
- * over three times a normal one there and doubled the time of a game full of mistakes.
+ * Both checks are for shallow analyses only. Against depth 18 on the same 8 games (660 moves), at
+ * depth 12 they take the moves put on the wrong side of "mistake" from 7 to 4 for about a sixth
+ * more time. At depth 14 they change nothing measurable (6 with or without), while a search two
+ * plies deeper costs over three times a normal one there and doubled the time of a game full of
+ * mistakes (44 s against 22 s in the browser).
  */
 export const CHECK_BELOW_DEPTH = 14;
 /*
