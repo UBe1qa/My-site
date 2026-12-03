@@ -401,10 +401,12 @@ export const App: React.FC = () => {
   const currentNode = tree?.nodes[currentNodeId] ?? null;
   const activeFen =
     currentNode?.fen ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-  const activeLastMove =
-    currentNode && currentNode.from && currentNode.to
-      ? { from: currentNode.from, to: currentNode.to }
-      : null;
+  const lastFrom = currentNode?.from ?? null;
+  const lastTo = currentNode?.to ?? null;
+  const activeLastMove = useMemo(
+    () => (lastFrom && lastTo ? { from: lastFrom, to: lastTo } : null),
+    [lastFrom, lastTo]
+  );
 
   /**
    * Immediately evaluate a newly played variation move so it gets its own badge,

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { BoardThemeId, MoveClassification } from '../types/chess';
 import { CLASSIFICATION_META } from '../lib/eval';
+import { computeSlides, type SlideSpec } from '../lib/boardAnim';
 import { MoveBadge } from './MoveBadge';
 import { ChessPiece, type PieceCode } from './ChessPieces';
 
@@ -96,7 +97,7 @@ interface DragState {
   hoverSquare: string | null;
 }
 
-export const ChessBoard: React.FC<ChessBoardProps> = ({
+export const ChessBoard: React.FC<ChessBoardProps> = React.memo(({
   fen,
   orientation,
   theme,
@@ -109,6 +110,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   const [drag, setDrag] = useState<DragState | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
   const skipNextAnimRef = useRef(false);
+  const prevPositionRef = useRef<{ fen: string; lastMove: { from: string; to: string } | null }>({
+    fen,
+    lastMove: lastMove ?? null,
+  });
+  const slideSpecRef = useRef<{ fen: string; slides: SlideSpec[] }>({ fen, slides: [] });
 
   const palette = BOARD_THEMES[theme] ?? BOARD_THEMES.forest;
 
@@ -263,23 +269,42 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     }
   };
 
-  // Compute slide offset for last-moved piece animation
-  const animOffset = useMemo(() => {
-    if (skipNextAnimRef.current) {
-      skipNextAnimRef.current = false;
-      return null;
+  // Which pieces slide for this position. Decided once per position change, so flipping the
+  // board or re-rendering does not replay it. Stepping back slides the piece backwards.
+  const slides = useMemo(() => {
+    if (slideSpecRef.current.fen !== fen) {
+      let next: SlideSpec[] = [];
+      if (skipNextAnimRef.current) {
+        skipNextAnimRef.current = false;
+      } else {
+        next = computeSlides({
+          prevFen: prevPositionRef.current.fen,
+          prevLastMove: prevPositionRef.current.lastMove,
+          fen,
+          lastMove: lastMove ?? null,
+        });
+      }
+      slideSpecRef.current = { fen, slides: next };
     }
-    if (!lastMove) return null;
-    const pFrom = squareToGridPos(lastMove.from, orientation);
-    const pTo = squareToGridPos(lastMove.to, orientation);
+    return slideSpecRef.current.slides;
+  }, [fen, lastMove]);
+
+  useEffect(() => {
+    prevPositionRef.current = { fen, lastMove: lastMove ?? null };
+  }, [fen, lastMove]);
+
+  const slideForSquare = (sq: string) => {
+    const spec = slides.find((s) => s.to === sq);
+    if (!spec) return null;
+    const pFrom = squareToGridPos(spec.from, orientation);
+    const pTo = squareToGridPos(spec.to, orientation);
     if (!pFrom || !pTo) return null;
     return {
-      to: lastMove.to,
       dxPct: (pFrom.col - pTo.col) * 100,
       dyPct: (pFrom.row - pTo.row) * 100,
-      key: `${fen}-${lastMove.from}-${lastMove.to}`,
+      key: `${fen}-${spec.from}-${spec.to}`,
     };
-  }, [fen, lastMove, orientation]);
+  };
 
   const displayRanks = orientation === 'w' ? RANKS : [...RANKS].reverse();
   const displayFiles = orientation === 'w' ? FILES : [...FILES].reverse();
@@ -304,7 +329,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             const badge = moveBadge && moveBadge.square === sq ? moveBadge : null;
             const customTint =
               moveBadge && isLast ? badgeSquareTint(moveBadge.classification) : null;
-            const shouldAnimate = animOffset && animOffset.to === sq && !isDragOrigin;
+            const animOffset = piece && !isDragOrigin ? slideForSquare(sq) : null;
+            const shouldAnimate = animOffset !== null;
 
             return (
               <div
@@ -347,12 +373,12 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
                 {piece && (
                   <div
-                    key={shouldAnimate ? animOffset.key : sq}
+                    key={animOffset ? animOffset.key : sq}
                     className={`piece-wrap ${isDragOrigin ? 'is-dragging-origin' : ''} ${
                       shouldAnimate ? 'is-sliding' : ''
                     } ${piece[0] === sideToMove ? 'is-movable' : ''}`}
                     style={
-                      shouldAnimate
+                      animOffset
                         ? ({
                             '--slide-x': `${animOffset.dxPct}%`,
                             '--slide-y': `${animOffset.dyPct}%`,
@@ -441,4 +467,6 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
       )}
     </div>
   );
-};
+});
+
+ChessBoard.displayName = 'ChessBoard';

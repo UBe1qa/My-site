@@ -152,7 +152,7 @@ export const MoveBadge: React.FC<{
   size?: number | string;
   className?: string;
   title?: string;
-}> = ({ cls, size = 18, className, title }) => {
+}> = React.memo(({ cls, size = 18, className, title }) => {
   const c = CLASSIFICATION_META[cls].color;
   return (
     <svg
@@ -175,4 +175,6 @@ export const MoveBadge: React.FC<{
       </g>
     </svg>
   );
-};
+});
+
+MoveBadge.displayName = 'MoveBadge';
