@@ -42,6 +42,7 @@ import { playChessSound } from './lib/sound';
 import { t } from './i18n';
 import { ChessBoard, type BoardArrow } from './components/ChessBoard';
 import { EvalBar } from './components/EvalBar';
+import { gameResultAt } from './lib/result';
 import { CapturedStrip } from './components/CapturedStrip';
 import { GameSidebar } from './components/GameSidebar';
 import { ReviewPanel, type RetryState } from './components/ReviewPanel';
@@ -1144,6 +1145,16 @@ export const App: React.FC = () => {
     };
   }, [currentNode, nodeAnalyses, retryState]);
 
+  // Game over on the board (mate, draw, or the last move of a resigned / flagged game).
+  // During a retry the board shows the position before the move, so nothing is over there.
+  const boardResult = useMemo(
+    () =>
+      retryState && retryState.status !== 'correct'
+        ? null
+        : gameResultAt(tree, currentNode, game),
+    [tree, currentNode, game, retryState]
+  );
+
   const captured = useMemo(() => computeCapturedMaterial(activeFen), [activeFen]);
 
   // Latest known clock walking back along the active path
@@ -1451,7 +1462,7 @@ export const App: React.FC = () => {
             </div>
 
             <div className="board-row">
-              <EvalBar score={activeScore} orientation={orientation} />
+              <EvalBar score={activeScore} orientation={orientation} result={boardResult} />
               <div className="board-container">
                 <ChessBoard
                   fen={activeFen}
@@ -1460,6 +1471,7 @@ export const App: React.FC = () => {
                   lastMove={activeLastMove}
                   arrows={boardArrows}
                   moveBadge={moveBadge}
+                  result={boardResult}
                   onUserMove={handleUserMove}
                 />
               </div>

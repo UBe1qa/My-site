@@ -47,6 +47,7 @@ import { getNextNodeId } from '../lib/tree';
 import { classificationLabel, t } from '../i18n';
 import { ChessBoard, type BoardArrow } from './ChessBoard';
 import { EvalBar } from './EvalBar';
+import { gameResultAt } from '../lib/result';
 import { EvalChart } from './EvalChart';
 import { CapturedStrip } from './CapturedStrip';
 import { SanText } from './MiniPieceIcon';
@@ -419,24 +420,10 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
   const progressPct =
     progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : 0;
 
-  const atGameEnd = Boolean(
-    tree && currentNode?.isMainline && currentNode.id === tree.mainlineIds[tree.mainlineIds.length - 1]
-  );
-  const pgnResult =
-    atGameEnd && game && currentNode && currentNode.ply > 0
-      ? game.result === '1/2-1/2'
-        ? '½-½'
-        : game.result === '1-0' || game.result === '0-1'
-        ? game.result
-        : null
-      : null;
-  const scoreText = currentNode?.isCheckmate
-    ? currentNode.color === 'w'
-      ? '1-0'
-      : '0-1'
-    : currentNode?.isDraw
-    ? '½-½'
-    : pgnResult ?? formatScore(props.score);
+  const gameResult = gameResultAt(tree, currentNode, game);
+  // During a retry the board shows the position before the move, so no result there.
+  const boardResult = retryState && retryState.status !== 'correct' ? null : gameResult;
+  const scoreText = gameResult ? gameResult.text : formatScore(props.score);
 
   const coach = retryState ? (
     <div className={`ph-coach is-retry is-${retryState.status}`}>
@@ -712,7 +699,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
       {renderPlayer(props.topPlayer)}
 
       <div className="ph-board-row">
-        <EvalBar score={props.score} orientation={props.orientation} />
+        <EvalBar score={props.score} orientation={props.orientation} result={boardResult} />
         <div className="ph-board">
           <ChessBoard
             fen={props.fen}
@@ -721,6 +708,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
             lastMove={props.lastMove}
             arrows={props.arrows}
             moveBadge={props.moveBadge}
+            result={boardResult}
             onUserMove={props.onUserMove}
           />
         </div>

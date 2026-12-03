@@ -34,6 +34,7 @@ import type {
 } from '../types/chess';
 import { CLASSIFICATION_META, formatScore } from '../lib/eval';
 import { buildTacticalExplanation } from '../lib/explain';
+import { gameResultAt } from '../lib/result';
 import { classificationLabel, t } from '../i18n';
 import { EvalChart } from './EvalChart';
 import { SanText } from './MiniPieceIcon';
@@ -176,6 +177,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   const isVariation = !currentNode.isMainline;
   const currentAnalysis = currentNode.ply > 0 ? nodeAnalyses[currentNode.id] : undefined;
   const currentEval = nodeEvals[currentNode.id] ?? liveEval;
+  const gameResult = gameResultAt(tree, currentNode, game);
   const hasNext = currentNode.children.length > 0;
   const hasPrev = currentNode.parentId !== null;
 
@@ -386,9 +388,9 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                         <span>{t(locale, 'backToMainline')}</span>
                       </button>
                     )}
-                    {currentEval && (
-                      <span className="score-chip tabular">
-                        {formatScore(currentEval.score)}
+                    {(gameResult || currentEval) && (
+                      <span className={`score-chip tabular ${gameResult ? 'is-result' : ''}`}>
+                        {gameResult ? gameResult.text : formatScore(currentEval!.score)}
                       </span>
                     )}
                   </div>
