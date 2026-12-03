@@ -264,6 +264,36 @@ function volatilityWeights(whiteWin: number[], moveCount: number): number[] {
   return weights;
 }
 
+export type GamePhase = 'opening' | 'middlegame' | 'endgame';
+
+/** Which third of the game a move number falls in (fixed cut-offs: 12 and 30). */
+export function phaseOfMoveNumber(moveNumber: number): GamePhase {
+  return moveNumber <= 12 ? 'opening' : moveNumber <= 30 ? 'middlegame' : 'endgame';
+}
+
+/**
+ * The badge a candidate move would earn if it were played: how much winning chance it gives up
+ * against the engine's first choice. Same cut-offs as classifyMove, without the special classes.
+ */
+export function classifyCandidate(
+  best: EngineScore,
+  candidate: EngineScore,
+  moverColor: 'w' | 'b',
+  isFirst: boolean
+): MoveClassification {
+  if (isFirst) return 'best';
+  const loss = Math.max(
+    0,
+    scoreToMoverWinPct(best, moverColor) - scoreToMoverWinPct(candidate, moverColor)
+  );
+  if (loss <= 1.2) return 'best';
+  if (loss <= 3.5) return 'excellent';
+  if (loss <= 6.5) return 'good';
+  if (loss <= 12) return 'inaccuracy';
+  if (loss <= 22) return 'mistake';
+  return 'blunder';
+}
+
 const RATING_POINTS: Array<[number, number]> = [
   [0, 250],
   [40, 450],
@@ -325,8 +355,7 @@ export function computeGameSummary(
     whiteWin.push(toWhite(analysis.winPctAfter));
     (node.color === 'w' ? whiteIdx : blackIdx).push(whiteWin.length - 2);
 
-    const phaseKey: 'opening' | 'middlegame' | 'endgame' =
-      node.moveNumber <= 12 ? 'opening' : node.moveNumber <= 30 ? 'middlegame' : 'endgame';
+    const phaseKey = phaseOfMoveNumber(node.moveNumber);
 
     if (node.color === 'w') {
       whiteAccs.push(analysis.accuracy);

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Play,
   Pause,
@@ -24,6 +24,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type {
+  BoardThemeId,
   GameSummary,
   Locale,
   MoveAnalysis,
@@ -36,6 +37,7 @@ import { CLASSIFICATION_META, formatScore } from '../lib/eval';
 import { buildTacticalExplanation } from '../lib/explain';
 import { gameResultAt } from '../lib/result';
 import { classificationLabel, t } from '../i18n';
+import { CandidateLines, type LinePreview } from './CandidateLines';
 import { EvalChart } from './EvalChart';
 import { SanText } from './MiniPieceIcon';
 import { MoveBadge } from './MoveBadge';
@@ -68,6 +70,8 @@ interface ReviewPanelProps {
   retryState: RetryState | null;
   autoplay: boolean;
   soundEnabled: boolean;
+  boardTheme: BoardThemeId;
+  orientation: 'w' | 'b';
   onStartAnalyze: () => void;
   onStopAnalyze: () => void;
   onOpenEngineSettings: () => void;
@@ -84,7 +88,8 @@ interface ReviewPanelProps {
   onShowBestLine: () => void;
   onStartRetry: () => void;
   onCancelRetry: () => void;
-  onPlayEngineMove: (uci: string) => void;
+  onPlayLine: (uciMoves: string[]) => void;
+  onPreviewLine: (preview: LinePreview | null) => void;
   onBackToMainline: () => void;
   onDeleteVariation: (nodeId: string) => void;
 }
@@ -107,6 +112,8 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   retryState,
   autoplay,
   soundEnabled,
+  boardTheme,
+  orientation,
   onStartAnalyze,
   onStopAnalyze,
   onOpenEngineSettings,
@@ -123,11 +130,19 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   onShowBestLine,
   onStartRetry,
   onCancelRetry,
-  onPlayEngineMove,
+  onPlayLine,
+  onPreviewLine,
   onBackToMainline,
   onDeleteVariation,
 }) => {
   const [panelTab, setPanelTab] = useState<'review' | 'report'>('review');
+
+  // A full analysis opens the report, which fills in as the engine works through the game.
+  const wasAnalyzing = useRef(false);
+  useEffect(() => {
+    if (analyzing && !wasAnalyzing.current) setPanelTab('report');
+    wasAnalyzing.current = analyzing;
+  }, [analyzing]);
   // Build mainline ply maps for EvalChart
   const { mainlinePosEvals, mainlineAnalyses, currentMainlinePly } = useMemo(() => {
     const posMap: Record<number, PositionEval> = {};
@@ -178,6 +193,19 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   const currentAnalysis = currentNode.ply > 0 ? nodeAnalyses[currentNode.id] : undefined;
   const currentEval = nodeEvals[currentNode.id] ?? liveEval;
   const gameResult = gameResultAt(tree, currentNode, game);
+  // Stored lines show at once; the live search replaces them as it goes deeper.
+  const storedEval = nodeEvals[currentNode.id];
+  const liveHasLines = Boolean(liveEval?.lines && liveEval.lines.length > 0);
+  const candidateLines = gameResult
+    ? []
+    : liveHasLines
+    ? liveEval!.lines!
+    : storedEval?.lines ?? [];
+  const candidateDepth = liveHasLines ? liveEval!.depth : storedEval?.depth ?? 0;
+  const nextMainline = currentNode.isMainline
+    ? currentNode.children.map((id) => tree.nodes[id]).find((n) => n?.isMainline)
+    : undefined;
+  const playedUci = nextMainline?.uci ?? null;
   const hasNext = currentNode.children.length > 0;
   const hasPrev = currentNode.parentId !== null;
 
@@ -449,30 +477,23 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                   </button>
                 </div>
 
-                {/* Live Engine Candidate Lines (clickable to branch!) */}
-                {liveEval && liveEval.lines && liveEval.lines.length > 0 && !analyzing && (
-                  <div className="engine-lines">
-                    {liveEval.lines.slice(0, multiPv).map((ln) => (
-                      <button
-                        key={ln.multipv}
-                        type="button"
-                        className="engine-line-row"
-                        onClick={() => ln.pv[0] && onPlayEngineMove(ln.pv[0])}
-                        title={t(locale, 'variationHint')}
-                      >
-                        <span className="engine-line-score tabular">
-                          {formatScore(ln.score)}
-                        </span>
-                        <span className="engine-line-pv truncate">
-                          {ln.pvSan.join(' ')}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
               </>
             )}
           </div>
+
+          {/* Engine candidates for the side to move (click to try, hover to preview) */}
+          {!retryState && !analyzing && candidateLines.length > 0 && (
+            <CandidateLines
+              locale={locale}
+              fen={currentNode.fen}
+              lines={candidateLines}
+              depth={candidateDepth}
+              maxLines={multiPv}
+              playedUci={playedUci}
+              onPlayLine={onPlayLine}
+              onPreview={onPreviewLine}
+            />
+          )}
 
           {/* Tree Move List */}
           <MoveList
@@ -583,13 +604,21 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
           game={game}
           tree={tree}
           summary={summary}
+          nodeEvals={nodeEvals}
           nodeAnalyses={nodeAnalyses}
           analyzing={analyzing}
           progress={progress}
           analysisDepth={analysisDepth}
+          boardTheme={boardTheme}
+          orientation={orientation}
+          atStart={currentNode.ply === 0}
           onStartAnalyze={onStartAnalyze}
           onPickNode={(id) => {
             onSelectNode(id);
+            setPanelTab('review');
+          }}
+          onStartReview={() => {
+            if (currentNode.ply === 0) onNext();
             setPanelTab('review');
           }}
         />

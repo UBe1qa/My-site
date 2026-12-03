@@ -30,7 +30,7 @@ interface ChessBoardProps {
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'] as const;
 
-const BOARD_THEMES: Record<
+export const BOARD_THEMES: Record<
   BoardThemeId,
   { light: string; dark: string; lightCoord: string; darkCoord: string; lastMove: string }
 > = {

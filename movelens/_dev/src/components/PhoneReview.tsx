@@ -47,6 +47,7 @@ import { getNextNodeId } from '../lib/tree';
 import { classificationLabel, t } from '../i18n';
 import { ChessBoard, type BoardArrow } from './ChessBoard';
 import { EvalBar } from './EvalBar';
+import { CandidateLines } from './CandidateLines';
 import { gameResultAt } from '../lib/result';
 import { EvalChart } from './EvalChart';
 import { CapturedStrip } from './CapturedStrip';
@@ -421,6 +422,12 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
     progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : 0;
 
   const gameResult = gameResultAt(tree, currentNode, game);
+  // The game's own next move from here, to mark it among the engine candidates.
+  const nextMainline =
+    tree && currentNode?.isMainline
+      ? currentNode.children.map((id) => tree.nodes[id]).find((n) => n?.isMainline)
+      : undefined;
+  const playedUci = nextMainline?.uci ?? null;
   // During a retry the board shows the position before the move, so no result there.
   const boardResult = retryState && retryState.status !== 'correct' ? null : gameResult;
   const scoreText = gameResult ? gameResult.text : formatScore(props.score);
@@ -454,17 +461,16 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
           {lines.length === 0 ? (
             <span className="ph-lines-empty">{t(locale, 'phThinking')}</span>
           ) : (
-            lines.slice(0, Math.min(coachLines >= 3 ? 3 : 2, props.multiPv)).map((ln) => (
-              <button
-                key={ln.multipv}
-                type="button"
-                className="ph-line"
-                onClick={() => ln.pv[0] && props.onPlayEngineMove(ln.pv[0])}
-              >
-                <span className="ph-line-score tabular">{formatScore(ln.score)}</span>
-                <span className="ph-line-pv truncate">{ln.pvSan.join(' ')}</span>
-              </button>
-            ))
+            <CandidateLines
+              locale={locale}
+              fen={props.fen}
+              lines={lines}
+              depth={0}
+              maxLines={Math.min(coachLines >= 3 ? 3 : 2, props.multiPv)}
+              playedUci={playedUci}
+              compact
+              onPlayLine={(ucis) => ucis[0] && props.onPlayEngineMove(ucis[0])}
+            />
           )}
         </div>
       ) : (
@@ -475,7 +481,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
             ) : isVariation ? (
               <GitBranch size={18} />
             ) : (
-              <img src="/icon.svg" alt="" width={22} height={22} />
+              <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={22} height={22} />
             )}
           </span>
           <button
@@ -1019,10 +1025,13 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
                   game={game}
                   tree={tree}
                   summary={summary}
+                  nodeEvals={nodeEvals}
                   nodeAnalyses={nodeAnalyses}
                   analyzing={analyzing}
                   progress={progress}
                   analysisDepth={props.analysisDepth}
+                  boardTheme={props.boardTheme}
+                  orientation={props.orientation}
                   onStartAnalyze={props.onStartAnalyze}
                   onPickNode={pickNode}
                 />

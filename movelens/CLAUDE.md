@@ -15,7 +15,7 @@
   - `src/lib/chesscom.ts` — Chess.com Public API(`api.chess.com/pub/player/{user}/games/...`) 연동.
   - `src/lib/pgn.ts` — `chess.js` PGN 파싱, `[%clk]` 남은 시간 추출, 오페라 게임 샘플.
   - `src/lib/share.ts` — 공유 URL(`?user=&game=` / `#pgn=`) 인코딩·디코딩.
-  - `src/components/` — `ChessBoard.tsx`(포인터 드래그·슬라이드 애니메이션), `ChessPieces.tsx`, `MiniPieceIcon.tsx`, `CapturedStrip.tsx`, `EvalBar.tsx`, `EvalChart.tsx`, `GameSidebar.tsx`(서랍형), `ReviewPanel.tsx`(PC·태블릿의 복기·리포트 2탭, 최선수 보기, 다시 두기), `MoveList.tsx`(기보 표와 분기 트리)·`ReportView.tsx`(리포트)는 PC 패널과 폰 서랍이 같이 쓴다, `PhoneReview.tsx`(폭 540px 이하 세로 폰 전용 한 화면 복기: 코치 말 띠·보드·기보 한 줄·아래 고정 버튼, 나머지는 서랍. `App.tsx`의 `useIsPhone`이 고른다), `SettingsModal.tsx`.
+  - `src/components/` — `ChessBoard.tsx`(포인터 드래그·슬라이드 애니메이션), `ChessPieces.tsx`, `MiniPieceIcon.tsx`, `CapturedStrip.tsx`, `EvalBar.tsx`, `EvalChart.tsx`, `GameSidebar.tsx`(서랍형), `ReviewPanel.tsx`(PC·태블릿의 복기·리포트 2탭, 최선수 보기, 다시 두기), `MoveList.tsx`(기보 표와 분기 트리)·`ReportView.tsx`(리포트: 백·흑 맞대결 머리, 경기 흐름 그래프, 가운데 딱지 막대표, 핵심 장면 작은 보드)·`CandidateLines.tsx`(추천 수: 최선 수는 크게, 대안은 한 줄씩, 올리면 보드 미리 보기)는 PC 패널과 폰이 같이 쓴다, `MiniBoard.tsx`(FEN으로 그리는 작은 정지 보드), `PhoneReview.tsx`(폭 540px 이하 세로 폰 전용 한 화면 복기: 코치 말 띠·보드·기보 한 줄·아래 고정 버튼, 나머지는 서랍. `App.tsx`의 `useIsPhone`이 고른다), `SettingsModal.tsx`.
   - `src/lib/__tests__/core.test.ts` — Vitest 단위 테스트 15개. `engine-race.test.ts` — 멈춘 탐색의 늦은 줄이 새 국면에 섞이지 않는지(가짜 워커).
 
 ## 명령어
