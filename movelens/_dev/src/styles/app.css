@@ -1831,6 +1831,25 @@ a:focus-visible {
   background: var(--accent-soft);
 }
 
+.sound-set-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 7px;
+}
+
+.sound-set-grid .theme-btn {
+  flex-direction: row;
+  justify-content: center;
+  min-height: 40px;
+  font-size: 12px;
+}
+
+.setting-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 .theme-swatch {
   display: flex;
   width: 32px;

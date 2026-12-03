@@ -10,6 +10,6 @@ npm test
 npm run build
 
 # Sync built static output into movelens/ root for GitHub Actions wrangler deploy
-rm -rf ../assets ../stockfish
+rm -rf ../assets ../stockfish ../sounds
 cp -R dist/* ../
 echo "Synced dist/ to movelens/ root."
