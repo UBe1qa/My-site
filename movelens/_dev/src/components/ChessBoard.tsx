@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
+import { Crown, Flag } from 'lucide-react';
 import type { BoardThemeId, MoveClassification } from '../types/chess';
 import { CLASSIFICATION_META } from '../lib/eval';
 import { computeSlides, type SlideSpec } from '../lib/boardAnim';
+import type { GameResult } from '../lib/result';
 import { MoveBadge } from './MoveBadge';
 import { ChessPiece, type PieceCode } from './ChessPieces';
 
@@ -20,13 +22,15 @@ interface ChessBoardProps {
   lastMove?: { from: string; to: string } | null;
   arrows?: BoardArrow[];
   moveBadge?: { square: string; classification: MoveClassification } | null;
+  /** Game over in this position: both kings get a small win / loss / draw marker. */
+  result?: GameResult | null;
   onUserMove?: (from: string, to: string, promotion?: string) => boolean;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'] as const;
 
-const BOARD_THEMES: Record<
+export const BOARD_THEMES: Record<
   BoardThemeId,
   { light: string; dark: string; lightCoord: string; darkCoord: string; lastMove: string }
 > = {
@@ -104,6 +108,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = React.memo(({
   lastMove,
   arrows = [],
   moveBadge,
+  result,
   onUserMove,
 }) => {
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
@@ -118,7 +123,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = React.memo(({
 
   const palette = BOARD_THEMES[theme] ?? BOARD_THEMES.forest;
 
-  const { boardMap, legalTargets, checkedKingSquare, sideToMove } = useMemo(() => {
+  const { boardMap, legalTargets, checkedKingSquare, kingSquares, sideToMove } = useMemo(() => {
     const chess = new Chess();
     try {
       chess.load(fen);
@@ -128,6 +133,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = React.memo(({
 
     const map = new Map<string, PieceCode>();
     let kingSq: string | null = null;
+    const kings: { w: string | null; b: string | null } = { w: null, b: null };
     const turn = chess.turn();
     const inCheck = chess.inCheck();
 
@@ -139,6 +145,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = React.memo(({
         const sq = `${FILES[c]}${RANKS[r]}`;
         const code = `${cell.color}${cell.type.toUpperCase()}` as PieceCode;
         map.set(sq, code);
+        if (cell.type === 'k') kings[cell.color] = sq;
         if (inCheck && cell.type === 'k' && cell.color === turn) {
           kingSq = sq;
         }
@@ -158,6 +165,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = React.memo(({
       boardMap: map,
       legalTargets: targets,
       checkedKingSquare: kingSq,
+      kingSquares: kings,
       sideToMove: turn,
     };
   }, [fen, selectedSquare, drag?.from]);
@@ -327,6 +335,21 @@ export const ChessBoard: React.FC<ChessBoardProps> = React.memo(({
             const isDragOrigin = Boolean(drag?.moved && drag.from === sq);
             const isDragHover = Boolean(drag?.moved && drag.hoverSquare === sq && isLegal);
             const badge = moveBadge && moveBadge.square === sq ? moveBadge : null;
+            const kingSide = result
+              ? kingSquares.w === sq
+                ? 'w'
+                : kingSquares.b === sq
+                ? 'b'
+                : null
+              : null;
+            const kingMark =
+              result && kingSide
+                ? result.winner === null
+                  ? 'draw'
+                  : result.winner === kingSide
+                  ? 'win'
+                  : 'loss'
+                : null;
             const customTint =
               moveBadge && isLast ? badgeSquareTint(moveBadge.classification) : null;
             const animOffset = piece && !isDragOrigin ? slideForSquare(sq) : null;
@@ -393,6 +416,23 @@ export const ChessBoard: React.FC<ChessBoardProps> = React.memo(({
                 {badge && (
                   <div className="square-badge" key={`${sq}-${badge.classification}`}>
                     <MoveBadge cls={badge.classification} size="100%" />
+                  </div>
+                )}
+
+                {kingMark && (
+                  <div
+                    className={`king-mark is-${kingMark} ${badge ? 'is-left' : ''}`}
+                    key={`${sq}-${kingMark}`}
+                  >
+                    {kingMark === 'win' ? (
+                      <Crown strokeWidth={2.6} />
+                    ) : kingMark === 'draw' ? (
+                      <span>½</span>
+                    ) : result?.mate ? (
+                      <span>#</span>
+                    ) : (
+                      <Flag strokeWidth={2.6} />
+                    )}
                   </div>
                 )}
               </div>

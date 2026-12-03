@@ -1,5 +1,6 @@
 import type { EngineLine, EngineScore, PlyNode, PositionEval } from '../types/chess';
-import { classifyMove, normalizeScoreToWhite, uciListToSan, uciToSan } from './eval';
+import { analyzePlies } from './analyze';
+import { normalizeScoreToWhite, uciListToSan, uciToSan } from './eval';
 import type { MoveAnalysis } from '../types/chess';
 
 export interface ParsedInfoLine {
@@ -68,7 +69,7 @@ export class StockfishEngine {
 
     this.initPromise = new Promise<void>((resolve, reject) => {
       try {
-        const worker = new Worker('/stockfish/stockfish-19-lite-single.js');
+        const worker = new Worker(`${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`);
         this.worker = worker;
 
         const timeout = setTimeout(() => {
@@ -364,77 +365,14 @@ export class StockfishEngine {
     this.send('ucinewgame');
     await this.waitForReady();
 
-    const positionEvals: Record<number, PositionEval> = {};
-    const moveAnalyses: Record<number, MoveAnalysis> = {};
-    const total = Math.max(0, plies.length - 1);
-
-    for (let i = 0; i < plies.length; i++) {
-      if (signal?.aborted) {
-        throw new DOMException('Aborted', 'AbortError');
-      }
-
-      const node = plies[i];
-      let posEval: PositionEval;
-
-      if (node.isCheckmate) {
-        // Side that just moved delivered checkmate
-        const mateScore: EngineScore = {
-          cp: null,
-          mate: node.color === 'w' ? 1 : -1,
-        };
-        posEval = {
-          depth,
-          score: mateScore,
-          bestMove: null,
-          bestMoveSan: null,
-          pv: [],
-          pvSan: [],
-          lines: [],
-        };
-      } else if (node.isDraw) {
-        posEval = {
-          depth,
-          score: { cp: 0, mate: null },
-          bestMove: null,
-          bestMoveSan: null,
-          pv: [],
-          pvSan: [],
-          lines: [],
-        };
-      } else {
-        // Use slightly lighter depth for ply 0 (opening start) to start fast
-        const effectiveDepth = i === 0 ? Math.min(depth, 10) : depth;
-        posEval = await this.evaluateFen({
-          fen: node.fen,
-          depth: effectiveDepth,
-          // 2 lines so we can tell an "only move" (big gap to the 2nd best) from an ordinary best move
-          multiPv: 2,
-          signal,
-        });
-      }
-
-      positionEvals[node.ply] = posEval;
-      onPositionEval?.(node.ply, posEval);
-
-      if (i > 0 && node.uci && node.color) {
-        const evalBefore = positionEvals[i - 1];
-        const analysis = classifyMove({
-          ply: node.ply,
-          moverColor: node.color,
-          playedUci: node.uci,
-          evalBefore,
-          evalAfter: posEval,
-          isCheckmateAfter: node.isCheckmate,
-          fenBefore: plies[i - 1].fen,
-          prevAnalysis: moveAnalyses[plies[i - 1].ply] ?? null,
-          prevUci: plies[i - 1].uci ?? null,
-        });
-        moveAnalyses[node.ply] = analysis;
-        onMoveAnalyzed?.(analysis);
-        onProgress?.(i, total);
-      }
-    }
-
-    return { positionEvals, moveAnalyses };
+    return analyzePlies({
+      plies,
+      depth,
+      signal,
+      evaluate: (fen, d, multiPv) => this.evaluateFen({ fen, depth: d, multiPv, signal }),
+      onPositionEval,
+      onMoveAnalyzed,
+      onProgress,
+    });
   }
 }

@@ -76,6 +76,8 @@ export function buildTacticalExplanation(params: {
   const before = analysis.evalBefore.score;
   const after = analysis.evalAfter.score;
   const cls = analysis.classification;
+  // A sentence about something going wrong only fits a move that was marked as going wrong.
+  const isError = cls === 'blunder' || cls === 'mistake' || cls === 'inaccuracy' || cls === 'miss';
 
   // 1. Delivered checkmate
   if (node.isCheckmate) {
@@ -92,7 +94,7 @@ export function buildTacticalExplanation(params: {
     before.mate !== null &&
     ((mover === 'w' && before.mate < 0) || (mover === 'b' && before.mate > 0));
 
-  if (oppMateAfter && !oppMateBefore && after.mate !== null) {
+  if (isError && oppMateAfter && !oppMateBefore && after.mate !== null) {
     const m = Math.abs(after.mate);
     return locale === 'ko'
       ? `상대에게 ${m}수 체크메이트를 허용하는 치명적인 수입니다.`
@@ -107,14 +109,14 @@ export function buildTacticalExplanation(params: {
     after.mate !== null &&
     ((mover === 'w' && after.mate > 0) || (mover === 'b' && after.mate < 0));
 
-  if (myMateBefore && !myMateAfter && analysis.bestMoveSan) {
+  if (isError && myMateBefore && !myMateAfter && analysis.bestMoveSan) {
     return locale === 'ko'
       ? `${analysis.bestMoveSan}로 이어지는 체크메이트 기회를 놓쳤습니다.`
       : `Missed a forced checkmate starting with ${analysis.bestMoveSan}.`;
   }
 
   // 4. For inaccuracy / mistake / blunder, inspect concrete tactical consequences
-  if (cls === 'blunder' || cls === 'mistake' || cls === 'inaccuracy' || cls === 'miss') {
+  if (isError) {
     // Check if opponent's immediate engine reply wins a valuable piece
     const oppReply = inspectMoveCapture(node.fen, analysis.evalAfter.bestMove);
     if (oppReply.captured && oppReply.san && PIECE_VAL[oppReply.captured] >= 3) {

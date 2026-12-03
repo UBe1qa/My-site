@@ -14,6 +14,7 @@ import {
   GitBranch,
   ListTree,
   Menu,
+  MessageSquareText,
   Pause,
   Play,
   RefreshCw,
@@ -47,12 +48,14 @@ import { getNextNodeId } from '../lib/tree';
 import { classificationLabel, t } from '../i18n';
 import { ChessBoard, type BoardArrow } from './ChessBoard';
 import { EvalBar } from './EvalBar';
+import { CandidateLines } from './CandidateLines';
+import { gameResultAt } from '../lib/result';
 import { EvalChart } from './EvalChart';
 import { CapturedStrip } from './CapturedStrip';
 import { SanText } from './MiniPieceIcon';
 import { MoveBadge } from './MoveBadge';
 import { MoveList } from './MoveList';
-import { ReportView, summaryIntroText } from './ReportView';
+import { ReportView, gameVerdictText } from './ReportView';
 import type { RetryState } from './ReviewPanel';
 
 export interface PhonePlayer {
@@ -185,6 +188,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
   const sheetDragRef = useRef<number | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
   const [coachLines, setCoachLines] = useState(2);
+  const [lineRows, setLineRows] = useState(2);
   const [coachClamped, setCoachClamped] = useState(false);
   const coachTextRef = useRef<HTMLSpanElement | null>(null);
   const coachSlotRef = useRef<HTMLDivElement | null>(null);
@@ -206,6 +210,8 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
     const measure = () => {
       const h = el.getBoundingClientRect().height;
       setCoachLines(Math.max(2, Math.floor((h - 39) / 18)));
+      // Three engine rows need 26px each plus 2px between them and a little air around the list.
+      setLineRows(h >= 86 ? 3 : 2);
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
@@ -387,7 +393,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
       coachText = `${t(locale, 'phAccuracyLine', {
         w: summary.white.accuracy.toFixed(0),
         b: summary.black.accuracy.toFixed(0),
-      })} ${summaryIntroText(locale, summary)}`;
+      })} ${gameVerdictText(locale, tree, summary, nodeAnalyses)}`;
     } else {
       coachText = game.opening || t(locale, 'sandboxTip');
     }
@@ -419,24 +425,16 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
   const progressPct =
     progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : 0;
 
-  const atGameEnd = Boolean(
-    tree && currentNode?.isMainline && currentNode.id === tree.mainlineIds[tree.mainlineIds.length - 1]
-  );
-  const pgnResult =
-    atGameEnd && game && currentNode && currentNode.ply > 0
-      ? game.result === '1/2-1/2'
-        ? '½-½'
-        : game.result === '1-0' || game.result === '0-1'
-        ? game.result
-        : null
-      : null;
-  const scoreText = currentNode?.isCheckmate
-    ? currentNode.color === 'w'
-      ? '1-0'
-      : '0-1'
-    : currentNode?.isDraw
-    ? '½-½'
-    : pgnResult ?? formatScore(props.score);
+  const gameResult = gameResultAt(tree, currentNode, game);
+  // The game's own next move from here, to mark it among the engine candidates.
+  const nextMainline =
+    tree && currentNode?.isMainline
+      ? currentNode.children.map((id) => tree.nodes[id]).find((n) => n?.isMainline)
+      : undefined;
+  const playedUci = nextMainline?.uci ?? null;
+  // During a retry the board shows the position before the move, so no result there.
+  const boardResult = retryState && retryState.status !== 'correct' ? null : gameResult;
+  const scoreText = gameResult ? gameResult.text : formatScore(props.score);
 
   const coach = retryState ? (
     <div className={`ph-coach is-retry is-${retryState.status}`}>
@@ -467,17 +465,16 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
           {lines.length === 0 ? (
             <span className="ph-lines-empty">{t(locale, 'phThinking')}</span>
           ) : (
-            lines.slice(0, Math.min(coachLines >= 3 ? 3 : 2, props.multiPv)).map((ln) => (
-              <button
-                key={ln.multipv}
-                type="button"
-                className="ph-line"
-                onClick={() => ln.pv[0] && props.onPlayEngineMove(ln.pv[0])}
-              >
-                <span className="ph-line-score tabular">{formatScore(ln.score)}</span>
-                <span className="ph-line-pv truncate">{ln.pvSan.join(' ')}</span>
-              </button>
-            ))
+            <CandidateLines
+              locale={locale}
+              fen={props.fen}
+              lines={lines}
+              depth={0}
+              maxLines={Math.min(lineRows, props.multiPv)}
+              playedUci={playedUci}
+              compact
+              onPlayLine={(ucis) => ucis[0] && props.onPlayEngineMove(ucis[0])}
+            />
           )}
         </div>
       ) : (
@@ -488,7 +485,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
             ) : isVariation ? (
               <GitBranch size={18} />
             ) : (
-              <img src="/icon.svg" alt="" width={22} height={22} />
+              <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={22} height={22} />
             )}
           </span>
           <button
@@ -527,7 +524,12 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
           aria-pressed={showLines}
           aria-label={showLines ? t(locale, 'phLinesHide') : t(locale, 'phLinesShow')}
         >
-          <span className="ph-score-num tabular">{scoreText}</span>
+          {/* With the lines open every row already ends in its own score: no second number here. */}
+          {showLines ? (
+            <MessageSquareText size={19} aria-hidden="true" />
+          ) : (
+            <span className="ph-score-num tabular">{scoreText}</span>
+          )}
           <span className="ph-score-label">
             {showLines ? t(locale, 'phExplainLabel') : t(locale, 'phLinesLabel')}
           </span>
@@ -712,7 +714,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
       {renderPlayer(props.topPlayer)}
 
       <div className="ph-board-row">
-        <EvalBar score={props.score} orientation={props.orientation} />
+        <EvalBar score={props.score} orientation={props.orientation} result={boardResult} />
         <div className="ph-board">
           <ChessBoard
             fen={props.fen}
@@ -721,6 +723,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
             lastMove={props.lastMove}
             arrows={props.arrows}
             moveBadge={props.moveBadge}
+            result={boardResult}
             onUserMove={props.onUserMove}
           />
         </div>
@@ -925,7 +928,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
       {sheet && game && tree && (
         <div className="ph-sheet-backdrop" onClick={() => setSheet(null)}>
           <div
-            className="ph-sheet"
+            className={`ph-sheet ${sheet === 'report' ? 'is-tall' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-label={t(locale, 'phSheet')}
@@ -1031,17 +1034,20 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
                   game={game}
                   tree={tree}
                   summary={summary}
+                  nodeEvals={nodeEvals}
                   nodeAnalyses={nodeAnalyses}
                   analyzing={analyzing}
                   progress={progress}
                   analysisDepth={props.analysisDepth}
+                  boardTheme={props.boardTheme}
+                  orientation={props.orientation}
                   onStartAnalyze={props.onStartAnalyze}
                   onPickNode={pickNode}
                 />
               )}
             </div>
 
-            <div className="ph-tools">
+            <div className="ph-tools" hidden={sheet === 'report'}>
               <button
                 type="button"
                 className="ph-tool"

@@ -42,6 +42,8 @@ import { playChessSound } from './lib/sound';
 import { t } from './i18n';
 import { ChessBoard, type BoardArrow } from './components/ChessBoard';
 import { EvalBar } from './components/EvalBar';
+import { gameResultAt } from './lib/result';
+import type { LinePreview } from './components/CandidateLines';
 import { CapturedStrip } from './components/CapturedStrip';
 import { GameSidebar } from './components/GameSidebar';
 import { ReviewPanel, type RetryState } from './components/ReviewPanel';
@@ -123,6 +125,7 @@ export const App: React.FC = () => {
   // Phone only: is a sheet or menu of the review screen open, and a tick that tells it to close.
   const [phoneOverlayOpen, setPhoneOverlayOpen] = useState(false);
   const [phoneCloseTick, setPhoneCloseTick] = useState(0);
+  const [linePreview, setLinePreview] = useState<LinePreview | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Refs
@@ -554,6 +557,11 @@ export const App: React.FC = () => {
 
   // On phones the engine does not re-run on every step: the stored review result is shown, and a
   // live search only starts when the candidate lines are open or the position has no result yet.
+  // A hover preview belongs to the position it was started from.
+  useEffect(() => {
+    setLinePreview(null);
+  }, [currentNodeId]);
+
   const hasStoredEval = Boolean(nodeEvals[currentNodeId]);
   const wantLive = !isPhone || phoneLinesOpen || !hasStoredEval;
 
@@ -648,10 +656,10 @@ export const App: React.FC = () => {
   }, [currentNodeId, selectNode, tree]);
 
   // Phone bottom bar: "next" always has somewhere to go, so the thumb never has to move.
-  // Stepping also puts the explanation back if the engine lines were open.
+  // The engine lines, once opened, stay open while stepping: they are a way of reviewing,
+  // not a one-off peek. Only the "explain" button (or autoplay) puts the explanation back.
   const handlePhoneNext = useCallback(() => {
     if (!tree) return;
-    setPhoneLinesOpen(false);
     if (retryState) {
       selectNode(getNextNodeId(tree, retryState.origNodeId) ?? retryState.origNodeId);
       return;
@@ -669,14 +677,12 @@ export const App: React.FC = () => {
   }, [retryState, tree]);
 
   const handlePhonePrev = useCallback(() => {
-    setPhoneLinesOpen(false);
     if (retryState) handleQuitRetry();
     else handlePrev();
   }, [handlePrev, handleQuitRetry, retryState]);
 
   const handlePhoneSelectNode = useCallback(
     (nodeId: string) => {
-      setPhoneLinesOpen(false);
       selectNode(nodeId);
     },
     [selectNode]
@@ -755,7 +761,6 @@ export const App: React.FC = () => {
   // (the reviewed move after "show best", the branch point after a free what-if).
   const handlePhoneBackToMainline = useCallback(() => {
     if (!tree) return;
-    setPhoneLinesOpen(false);
     const anchor = mainlineAnchorRef.current;
     if (anchor && tree.nodes[anchor]?.isMainline) {
       setAutoplay(false);
@@ -766,7 +771,6 @@ export const App: React.FC = () => {
   }, [handleBackToMainline, selectNode, tree]);
 
   const handlePhoneJumpNextError = useCallback(() => {
-    setPhoneLinesOpen(false);
     const outcome = handleJumpNextError();
     if (outcome === 'wrapped') showToast(t(locale, 'phErrorWrapped'));
     else if (outcome === 'none') showToast(t(locale, 'phErrorNone'));
@@ -1009,6 +1013,30 @@ export const App: React.FC = () => {
     [handleUserMove]
   );
 
+  // Play an engine line up to the move that was clicked, as a what-if branch.
+  const handlePlayLine = useCallback(
+    (ucis: string[]) => {
+      if (ucis.length === 0) return;
+      setLinePreview(null);
+      if (ucis.length === 1) {
+        handlePlayEngineMove(ucis[0]);
+        return;
+      }
+      if (!tree || !currentNode) return;
+      setAutoplay(false);
+      setRetryState(null);
+      const res = addLineToTree(tree, currentNode.id, ucis, 'engine');
+      if (!res.lastNodeId) return;
+      const last = res.tree.nodes[res.lastNodeId];
+      setTree(res.tree);
+      setCurrentNodeId(res.lastNodeId);
+      playNodeSound(last);
+      const parent = last?.parentId ? res.tree.nodes[last.parentId] : null;
+      if (last && parent && !nodeAnalyses[last.id]) void evaluateVariationNode(parent, last);
+    },
+    [currentNode, evaluateVariationNode, handlePlayEngineMove, nodeAnalyses, playNodeSound, tree]
+  );
+
   const handleDeleteVariation = useCallback(
     (varRootId: string) => {
       if (!tree) return;
@@ -1143,6 +1171,24 @@ export const App: React.FC = () => {
       classification: analysis.classification,
     };
   }, [currentNode, nodeAnalyses, retryState]);
+
+  // Game over on the board (mate, draw, or the last move of a resigned / flagged game).
+  // During a retry the board shows the position before the move, so nothing is over there.
+  const boardResult = useMemo(
+    () =>
+      retryState && retryState.status !== 'correct'
+        ? null
+        : gameResultAt(tree, currentNode, game),
+    [tree, currentNode, game, retryState]
+  );
+
+  // Hovering a candidate line on desktop: its arrow, or the position a few moves in.
+  const previewPos = linePreview?.kind === 'position' ? linePreview : null;
+  const pcArrows: BoardArrow[] = useMemo(() => {
+    if (!linePreview) return boardArrows;
+    if (linePreview.kind === 'position') return [];
+    return [{ from: linePreview.from, to: linePreview.to, color: linePreview.color, opacity: 0.92 }];
+  }, [boardArrows, linePreview]);
 
   const captured = useMemo(() => computeCapturedMaterial(activeFen), [activeFen]);
 
@@ -1313,17 +1359,11 @@ export const App: React.FC = () => {
           onStartAnalyze={() => game && void startReviewForGame(game, settings.analysisDepth)}
           onStopAnalyze={stopReview}
           onSelectNode={handlePhoneSelectNode}
-          onSelectMainlinePly={(ply) => {
-            setPhoneLinesOpen(false);
-            handleSelectMainlinePly(ply);
-          }}
+          onSelectMainlinePly={handleSelectMainlinePly}
           onPrev={handlePhonePrev}
           onNext={handlePhoneNext}
           canNext={canNext}
-          onFirst={() => {
-            setPhoneLinesOpen(false);
-            handleFirst();
-          }}
+          onFirst={handleFirst}
           onToggleAutoplay={() => {
             setPhoneLinesOpen(false);
             setAutoplay((a) => !a);
@@ -1353,7 +1393,7 @@ export const App: React.FC = () => {
       <header className="app-header">
         <div className="header-left">
           <div className="brand">
-            <img src="/icon.svg" alt="" className="brand-icon" width={24} height={24} />
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="brand-icon" width={24} height={24} />
             <span className="brand-name">{t(locale, 'appName')}</span>
           </div>
 
@@ -1451,17 +1491,19 @@ export const App: React.FC = () => {
             </div>
 
             <div className="board-row">
-              <EvalBar score={activeScore} orientation={orientation} />
+              <EvalBar score={activeScore} orientation={orientation} result={boardResult} />
               <div className="board-container">
                 <ChessBoard
-                  fen={activeFen}
+                  fen={previewPos ? previewPos.fen : activeFen}
                   orientation={orientation}
                   theme={settings.boardTheme}
-                  lastMove={activeLastMove}
-                  arrows={boardArrows}
-                  moveBadge={moveBadge}
+                  lastMove={previewPos ? { from: previewPos.from, to: previewPos.to } : activeLastMove}
+                  arrows={pcArrows}
+                  moveBadge={previewPos ? null : moveBadge}
+                  result={previewPos ? null : boardResult}
                   onUserMove={handleUserMove}
                 />
+                {previewPos && <span className="board-preview-tag">{t(locale, 'clPreview')}</span>}
               </div>
             </div>
 
@@ -1503,6 +1545,8 @@ export const App: React.FC = () => {
             retryState={retryState}
             autoplay={autoplay}
             soundEnabled={settings.soundEnabled}
+            boardTheme={settings.boardTheme}
+            orientation={orientation}
             onStartAnalyze={() => game && void startReviewForGame(game, settings.analysisDepth)}
             onStopAnalyze={stopReview}
             onOpenEngineSettings={() => {
@@ -1524,7 +1568,8 @@ export const App: React.FC = () => {
             onShowBestLine={handleShowBestLine}
             onStartRetry={handleStartRetry}
             onCancelRetry={() => setRetryState(null)}
-            onPlayEngineMove={handlePlayEngineMove}
+            onPlayLine={handlePlayLine}
+            onPreviewLine={setLinePreview}
             onBackToMainline={handleBackToMainline}
             onDeleteVariation={handleDeleteVariation}
           />
