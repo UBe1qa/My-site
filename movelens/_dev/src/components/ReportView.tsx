@@ -501,6 +501,8 @@ export const ReportView: React.FC<ReportViewProps> = ({
         })}
       </div>
 
+      <p className="rp-bf-note">{t(locale, 'rpCountsHint')}</p>
+
       <div className="rp-moments">
         <h3 className="rp-h">{t(locale, 'keyMomentsTitle')}</h3>
         {moments.length === 0 ? (

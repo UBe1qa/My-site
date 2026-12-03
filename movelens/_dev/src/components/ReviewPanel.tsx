@@ -201,7 +201,6 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
     : liveHasLines
     ? liveEval!.lines!
     : storedEval?.lines ?? [];
-  const candidateDepth = liveHasLines ? liveEval!.depth : storedEval?.depth ?? 0;
   const nextMainline = currentNode.isMainline
     ? currentNode.children.map((id) => tree.nodes[id]).find((n) => n?.isMainline)
     : undefined;
@@ -489,7 +488,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
               locale={locale}
               fen={currentNode.fen}
               lines={candidateLines}
-              depth={candidateDepth}
+              depth={0}
               maxLines={multiPv}
               playedUci={playedUci}
               onPlayLine={onPlayLine}

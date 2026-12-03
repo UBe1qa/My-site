@@ -3421,7 +3421,7 @@ html.ph-lock .toast {
 
 .rp-story-hint {
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
@@ -3666,6 +3666,14 @@ html.ph-lock .toast {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+}
+
+.rp-bf-note {
+  margin: -8px 2px 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: center;
+  flex-shrink: 0;
 }
 
 .rp-moments {
