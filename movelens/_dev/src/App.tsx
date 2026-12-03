@@ -46,6 +46,36 @@ import { CapturedStrip } from './components/CapturedStrip';
 import { GameSidebar } from './components/GameSidebar';
 import { ReviewPanel, type RetryState } from './components/ReviewPanel';
 import { SettingsModal } from './components/SettingsModal';
+import { PhoneReview } from './components/PhoneReview';
+import { useBackClose } from './lib/useBackClose';
+
+/** Portrait phones get the one-screen review; wider screens keep the two-column workspace. */
+const PHONE_QUERY = '(max-width: 540px)';
+
+function useIsPhone(): boolean {
+  const [isPhone, setIsPhone] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(PHONE_QUERY).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE_QUERY);
+    const onChange = () => setIsPhone(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return isPhone;
+}
+
+const BAD_CLASSES: ReadonlySet<string> = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
+
+/** Where the game continues after the end of a what-if line: the game move it branched from. */
+function mainlineResumeId(tree: MoveTree, nodeId: string): string | null {
+  let cur: MoveNode | undefined = tree.nodes[nodeId];
+  if (!cur || cur.isMainline) return null;
+  while (cur && !cur.isMainline && cur.parentId) cur = tree.nodes[cur.parentId];
+  if (!cur || !cur.isMainline) return null;
+  return cur.children.find((cid) => tree.nodes[cid]?.isMainline) ?? null;
+}
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
@@ -87,6 +117,12 @@ export const App: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'engine' | 'board'>('engine');
   const [mobileView, setMobileView] = useState<'games' | 'board'>('board');
+  const isPhone = useIsPhone();
+  // Phone only: engine candidate lines are shown (and computed) on request.
+  const [phoneLinesOpen, setPhoneLinesOpen] = useState(false);
+  // Phone only: is a sheet or menu of the review screen open, and a tick that tells it to close.
+  const [phoneOverlayOpen, setPhoneOverlayOpen] = useState(false);
+  const [phoneCloseTick, setPhoneCloseTick] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
   // Refs
@@ -97,6 +133,8 @@ export const App: React.FC = () => {
   const toastTimerRef = useRef<number | null>(null);
   const nodeEvalsRef = useRef(nodeEvals);
   nodeEvalsRef.current = nodeEvals;
+  // FEN that liveEval was computed for, so a stale result is never shown for another position.
+  const liveFenRef = useRef<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -398,7 +436,15 @@ export const App: React.FC = () => {
     }
   }, [openParsedGame, searchUser, settings.lastUsername]);
 
+  // Phone: a failed game search has nowhere to show on the review screen, so open the game list.
+  useEffect(() => {
+    if (isPhone && apiError && !game) setDrawerOpen(true);
+  }, [apiError, game, isPhone]);
+
   const currentNode = tree?.nodes[currentNodeId] ?? null;
+  // Last game (mainline) move the board was on, so a what-if line knows where to return to.
+  const mainlineAnchorRef = useRef<string | null>(null);
+  if (currentNode?.isMainline && !retryState) mainlineAnchorRef.current = currentNode.id;
   const activeFen =
     currentNode?.fen ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const lastFrom = currentNode?.from ?? null;
@@ -464,6 +510,7 @@ export const App: React.FC = () => {
             signal: ctrl.signal,
             onUpdate: (ev) => {
               if (!ctrl.signal.aborted) {
+                liveFenRef.current = newNode.fen;
                 setLiveEval(ev);
               }
             },
@@ -473,6 +520,7 @@ export const App: React.FC = () => {
         if (ctrl.signal.aborted) return;
 
         setNodeEvals((prev) => ({ ...prev, [newNode.id]: evalAfter }));
+        liveFenRef.current = newNode.fen;
         setLiveEval(evalAfter);
 
         if (newNode.uci && newNode.color) {
@@ -504,9 +552,18 @@ export const App: React.FC = () => {
     [analyzing, engineStatus, settings.analysisDepth, settings.multiPv]
   );
 
+  // On phones the engine does not re-run on every step: the stored review result is shown, and a
+  // live search only starts when the candidate lines are open or the position has no result yet.
+  const hasStoredEval = Boolean(nodeEvals[currentNodeId]);
+  const wantLive = !isPhone || phoneLinesOpen || !hasStoredEval;
+
   // Live MultiPV analysis for the currently viewed position when idle
   useEffect(() => {
     if (analyzing || evaluatingVariation || engineStatus !== 'ready' || !tree || retryState) return;
+    if (!wantLive) {
+      setLiveEval(null);
+      return;
+    }
     const chess = new Chess();
     try {
       chess.load(activeFen);
@@ -530,10 +587,14 @@ export const App: React.FC = () => {
           movetimeMs: settings.liveMaxTimeSec > 0 ? settings.liveMaxTimeSec * 1000 : undefined,
           multiPv: settings.multiPv,
           signal: ctrl.signal,
-          onUpdate: (ev) => setLiveEval(ev),
+          onUpdate: (ev) => {
+            liveFenRef.current = activeFen;
+            setLiveEval(ev);
+          },
         })
         .then((finalEv) => {
           if (!ctrl.signal.aborted) {
+            liveFenRef.current = activeFen;
             setLiveEval(finalEv);
             setNodeEvals((prev) => (prev[currentNodeId] ? prev : { ...prev, [currentNodeId]: finalEv }));
           }
@@ -555,6 +616,7 @@ export const App: React.FC = () => {
     retryState,
     settings.liveMaxTimeSec,
     settings.multiPv,
+    wantLive,
   ]);
 
   // Navigation helpers
@@ -584,6 +646,41 @@ export const App: React.FC = () => {
       setAutoplay(false);
     }
   }, [currentNodeId, selectNode, tree]);
+
+  // Phone bottom bar: "next" always has somewhere to go, so the thumb never has to move.
+  // Stepping also puts the explanation back if the engine lines were open.
+  const handlePhoneNext = useCallback(() => {
+    if (!tree) return;
+    setPhoneLinesOpen(false);
+    if (retryState) {
+      selectNode(getNextNodeId(tree, retryState.origNodeId) ?? retryState.origNodeId);
+      return;
+    }
+    const nextId = getNextNodeId(tree, currentNodeId) ?? mainlineResumeId(tree, currentNodeId);
+    if (nextId) selectNode(nextId);
+    else setAutoplay(false);
+  }, [currentNodeId, retryState, selectNode, tree]);
+
+  const handleQuitRetry = useCallback(() => {
+    if (!retryState) return;
+    const backTo = retryState.origNodeId;
+    setRetryState(null);
+    if (tree?.nodes[backTo]) setCurrentNodeId(backTo);
+  }, [retryState, tree]);
+
+  const handlePhonePrev = useCallback(() => {
+    setPhoneLinesOpen(false);
+    if (retryState) handleQuitRetry();
+    else handlePrev();
+  }, [handlePrev, handleQuitRetry, retryState]);
+
+  const handlePhoneSelectNode = useCallback(
+    (nodeId: string) => {
+      setPhoneLinesOpen(false);
+      selectNode(nodeId);
+    },
+    [selectNode]
+  );
 
   const handleFirst = useCallback(() => {
     if (!tree) return;
@@ -624,8 +721,8 @@ export const App: React.FC = () => {
     if (cur) selectNode(cur.id, true);
   }, [currentNodeId, selectNode, tree]);
 
-  const handleJumpNextError = useCallback(() => {
-    if (!tree) return;
+  const handleJumpNextError = useCallback((): 'moved' | 'wrapped' | 'none' => {
+    if (!tree) return 'none';
     setAutoplay(false);
     const curNode = tree.nodes[currentNodeId];
     let curPly = curNode?.ply ?? 0;
@@ -641,16 +738,46 @@ export const App: React.FC = () => {
     for (let i = curPly + 1; i < tree.mainlineIds.length; i++) {
       if (isErr(tree.mainlineIds[i])) {
         selectNode(tree.mainlineIds[i]);
-        return;
+        return 'moved';
       }
     }
     for (let i = 1; i <= curPly; i++) {
       if (isErr(tree.mainlineIds[i])) {
+        const same = tree.mainlineIds[i] === currentNodeId;
         selectNode(tree.mainlineIds[i]);
-        return;
+        return same ? 'none' : 'wrapped';
       }
     }
+    return 'none';
   }, [currentNodeId, nodeAnalyses, selectNode, tree]);
+
+  // Phone: leaving a what-if line returns to the game move the user was on before entering it
+  // (the reviewed move after "show best", the branch point after a free what-if).
+  const handlePhoneBackToMainline = useCallback(() => {
+    if (!tree) return;
+    setPhoneLinesOpen(false);
+    const anchor = mainlineAnchorRef.current;
+    if (anchor && tree.nodes[anchor]?.isMainline) {
+      setAutoplay(false);
+      selectNode(anchor, true);
+    } else {
+      handleBackToMainline();
+    }
+  }, [handleBackToMainline, selectNode, tree]);
+
+  const handlePhoneJumpNextError = useCallback(() => {
+    setPhoneLinesOpen(false);
+    const outcome = handleJumpNextError();
+    if (outcome === 'wrapped') showToast(t(locale, 'phErrorWrapped'));
+    else if (outcome === 'none') showToast(t(locale, 'phErrorNone'));
+  }, [handleJumpNextError, locale, showToast]);
+
+  // Phone: the back button closes whatever panel is open instead of leaving the app.
+  useBackClose(isPhone && (drawerOpen || settingsOpen || phoneOverlayOpen), () => {
+    setDrawerOpen(false);
+    setSettingsOpen(false);
+    setPhoneCloseTick((n) => n + 1);
+  });
 
   // Autoplay interval
   useEffect(() => {
@@ -953,8 +1080,31 @@ export const App: React.FC = () => {
   }, [currentNodeId, liveEval, nodeEvals, retryState?.status]);
 
   const boardArrows: BoardArrow[] = useMemo(() => {
-    if (!settings.showBestArrow || retryState?.status === 'prompt') return [];
+    if (!settings.showBestArrow || (retryState && retryState.status !== 'correct')) return [];
     const list: BoardArrow[] = [];
+    if (isPhone) {
+      if (phoneLinesOpen) {
+        // Candidate lines are open: point at the engine's first choice in this position.
+        const live = liveFenRef.current === activeFen ? liveEval : null;
+        const bm = (live ?? nodeEvals[currentNodeId])?.bestMove;
+        if (bm && bm.length >= 4) {
+          list.push({ from: bm.slice(0, 2), to: bm.slice(2, 4), color: '#38BDF8', opacity: 0.85 });
+        }
+      } else {
+        // Otherwise only a move that could have been better gets an arrow: the better move.
+        const an = nodeAnalyses[currentNodeId];
+        const better = an && BAD_CLASSES.has(an.classification) ? an.bestMoveUci : null;
+        if (better && better.length >= 4) {
+          list.push({
+            from: better.slice(0, 2),
+            to: better.slice(2, 4),
+            color: '#4ADE80',
+            opacity: 0.85,
+          });
+        }
+      }
+      return list;
+    }
     const evalHere = nodeEvals[currentNodeId] ?? liveEval;
     const bm = evalHere?.bestMove;
     if (bm && bm.length >= 4) {
@@ -970,17 +1120,29 @@ export const App: React.FC = () => {
       });
     }
     return list;
-  }, [currentNodeId, liveEval, nodeAnalyses, nodeEvals, retryState?.status, settings.showBestArrow]);
+  }, [
+    activeFen,
+    currentNodeId,
+    isPhone,
+    liveEval,
+    nodeAnalyses,
+    nodeEvals,
+    phoneLinesOpen,
+    retryState,
+    settings.showBestArrow,
+  ]);
 
   const moveBadge = useMemo(() => {
-    if (!currentNode || !currentNode.to || retryState?.status === 'prompt') return null;
+    if (!currentNode || !currentNode.to || (retryState && retryState.status !== 'correct')) {
+      return null;
+    }
     const analysis = nodeAnalyses[currentNode.id];
     if (!analysis) return null;
     return {
       square: currentNode.to,
       classification: analysis.classification,
     };
-  }, [currentNode, nodeAnalyses, retryState?.status]);
+  }, [currentNode, nodeAnalyses, retryState]);
 
   const captured = useMemo(() => computeCapturedMaterial(activeFen), [activeFen]);
 
@@ -1043,6 +1205,147 @@ export const App: React.FC = () => {
     onLoadPgn: handleLoadPgn,
     onLoadSample: loadSampleGame,
   };
+
+  const gamesDrawer = drawerOpen && (
+    <div
+      className="drawer-backdrop"
+      onClick={() => setDrawerOpen(false)}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="drawer-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="drawer-head">
+          <h2>{t(locale, 'tabGames')}</h2>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setDrawerOpen(false)}
+            aria-label={t(locale, 'close')}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <div className="drawer-body">
+          <GameSidebar {...sidebarProps} />
+        </div>
+      </div>
+    </div>
+  );
+
+  const overlays = (
+    <>
+      {gamesDrawer}
+
+      <SettingsModal
+        open={settingsOpen}
+        initialTab={settingsTab}
+        settings={settings}
+        onChange={updateSettings}
+        onClose={() => setSettingsOpen(false)}
+      />
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+    </>
+  );
+
+  if (isPhone) {
+    const liveHere = liveFenRef.current === activeFen ? liveEval : null;
+    const storedScore = nodeEvals[currentNodeId]?.score ?? null;
+    // With the engine lines open the chip follows the live search, so it agrees with the lines.
+    const phoneScore =
+      retryState && retryState.status !== 'correct'
+        ? storedScore
+        : phoneLinesOpen && liveHere
+        ? liveHere.score
+        : storedScore ?? liveHere?.score ?? null;
+    const canNext =
+      Boolean(tree) &&
+      (Boolean(retryState) ||
+        Boolean(
+          tree &&
+            (getNextNodeId(tree, currentNodeId) ?? mainlineResumeId(tree, currentNodeId))
+        ));
+
+    return (
+      <>
+        <PhoneReview
+          locale={locale}
+          boardTheme={settings.boardTheme}
+          soundEnabled={settings.soundEnabled}
+          multiPv={settings.multiPv}
+          analysisDepth={settings.analysisDepth}
+          game={game}
+          tree={tree}
+          currentNodeId={currentNodeId}
+          nodeEvals={nodeEvals}
+          nodeAnalyses={nodeAnalyses}
+          summary={summary}
+          analyzing={analyzing}
+          evaluatingVariation={evaluatingVariation}
+          progress={progress}
+          engineStatus={engineStatus}
+          liveEval={liveHere}
+          retryState={retryState}
+          autoplay={autoplay}
+          loadingGames={loadingGames}
+          orientation={orientation}
+          fen={activeFen}
+          lastMove={activeLastMove}
+          arrows={boardArrows}
+          moveBadge={moveBadge}
+          score={phoneScore}
+          topPlayer={topPlayer}
+          bottomPlayer={bottomPlayer}
+          linesOpen={phoneLinesOpen}
+          onToggleLines={() => setPhoneLinesOpen((o) => !o)}
+          onUserMove={handleUserMove}
+          onOpenGames={() => setDrawerOpen(true)}
+          onOpenSettings={(tab) => {
+            setSettingsTab(tab);
+            setSettingsOpen(true);
+          }}
+          onShare={handleShare}
+          onCopyPgn={handleCopyPgn}
+          onStartAnalyze={() => game && void startReviewForGame(game, settings.analysisDepth)}
+          onStopAnalyze={stopReview}
+          onSelectNode={handlePhoneSelectNode}
+          onSelectMainlinePly={(ply) => {
+            setPhoneLinesOpen(false);
+            handleSelectMainlinePly(ply);
+          }}
+          onPrev={handlePhonePrev}
+          onNext={handlePhoneNext}
+          canNext={canNext}
+          onFirst={() => {
+            setPhoneLinesOpen(false);
+            handleFirst();
+          }}
+          onToggleAutoplay={() => {
+            setPhoneLinesOpen(false);
+            setAutoplay((a) => !a);
+          }}
+          onJumpNextError={handlePhoneJumpNextError}
+          onOverlayChange={setPhoneOverlayOpen}
+          closeTick={phoneCloseTick}
+          onFlipBoard={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
+          onToggleSound={() =>
+            updateSettings({ ...settings, soundEnabled: !settings.soundEnabled })
+          }
+          onShowBestLine={handleShowBestLine}
+          onStartRetry={handleStartRetry}
+          onQuitRetry={handleQuitRetry}
+          onPlayEngineMove={handlePlayEngineMove}
+          onBackToMainline={handlePhoneBackToMainline}
+          onDeleteVariation={handleDeleteVariation}
+        />
+        {overlays}
+      </>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -1228,46 +1531,7 @@ export const App: React.FC = () => {
         </section>
       </main>
 
-      {/* Desktop Slide-over Game Selector Drawer */}
-      {drawerOpen && (
-        <div
-          className="drawer-backdrop"
-          onClick={() => setDrawerOpen(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="drawer-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="drawer-head">
-              <h2>{t(locale, 'tabGames')}</h2>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setDrawerOpen(false)}
-                aria-label={t(locale, 'close')}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="drawer-body">
-              <GameSidebar {...sidebarProps} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      <SettingsModal
-        open={settingsOpen}
-        initialTab={settingsTab}
-        settings={settings}
-        onChange={updateSettings}
-        onClose={() => setSettingsOpen(false)}
-      />
-
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
+      {overlays}
     </div>
   );
 };
