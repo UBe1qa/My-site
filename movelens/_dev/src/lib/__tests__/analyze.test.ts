@@ -160,6 +160,31 @@ describe('whole-game analysis on the recorded depth-10 engine answers (Opera gam
     }
   });
 
+  it('re-checks doubtful moves only while the analysis is shallow', async () => {
+    const asked = async (depth: number) => {
+      const depths: number[] = [];
+      await analyzePlies({
+        plies: game.plies,
+        depth,
+        evaluate: async (fen, d, m) => {
+          depths.push(d);
+          // Any recorded answer for the position will do: only what gets asked matters here.
+          const r = table[`${fen}|10|${m}`] ?? table[`${fen}|12|${m}`] ?? table[`${fen}|10|2`] ?? table[`${fen}|12|1`];
+          if (!r) throw new Error(`no recorded answer for ${fen}`);
+          return pos(r);
+        },
+      });
+      return depths;
+    };
+    const shallow = await asked(10);
+    expect(Math.max(...shallow)).toBe(12);
+    // From depth 14 on: one search per position, none deeper. The deeper re-checks doubled a mistake-heavy game.
+    const deep = await asked(14);
+    expect(Math.max(...deep)).toBe(14);
+    expect(deep.length).toBeLessThanOrEqual(game.plies.length);
+    expect(shallow.length).toBeGreaterThan(deep.length);
+  });
+
   it('stops when asked to', async () => {
     const ctrl = new AbortController();
     let calls = 0;
