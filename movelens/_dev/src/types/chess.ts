@@ -169,6 +169,8 @@ export interface AppSettings {
   showPlayedArrow: boolean;
   autoAnalyze: boolean;
   soundEnabled: boolean;
+  /** Which set of move sounds plays ('classic' is synthesized, the rest are recorded files). */
+  soundSet: import('../lib/sound').SoundSetId;
   recentUsers: string[];
   lastUsername: string;
 }

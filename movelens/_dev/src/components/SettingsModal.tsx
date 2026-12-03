@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Cpu, Sliders, X } from 'lucide-react';
+import { Cpu, Sliders, Volume2, X } from 'lucide-react';
 import type { AppSettings, BoardThemeId, Locale } from '../types/chess';
 import { t } from '../i18n';
+import { SOUND_SETS, playChessSound, preloadSoundSet, type SoundSetId } from '../lib/sound';
 
 interface SettingsModalProps {
   open: boolean;
@@ -192,6 +193,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => onChange({ ...settings, autoAnalyze: e.target.checked })}
                   />
                 </label>
+              </div>
+
+              <div className="setting-group">
+                <label className="setting-label">{t(locale, 'settingSoundSet')}</label>
+                <div className="sound-set-grid" role="radiogroup" aria-label={t(locale, 'settingSoundSet')}>
+                  {SOUND_SETS.map((id: SoundSetId) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={settings.soundSet === id}
+                      className={`theme-btn ${settings.soundSet === id ? 'is-selected' : ''}`}
+                      onClick={() => {
+                        preloadSoundSet(id);
+                        playChessSound('move', true, id);
+                        onChange({ ...settings, soundSet: id, soundEnabled: true });
+                      }}
+                    >
+                      <Volume2 size={14} aria-hidden />
+                      <span>{t(locale, `soundSet_${id}`)}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="setting-hint">{t(locale, 'soundTryHint')}</p>
               </div>
 
               <div className="setting-group">
