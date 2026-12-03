@@ -44,6 +44,9 @@ export function parseUciInfoLine(line: string, sideToMove: 'w' | 'b'): ParsedInf
   };
 }
 
+/** How often a running search reports progress to the screen. */
+const LIVE_UPDATE_INTERVAL_MS = 200;
+
 export function sideToMoveFromFen(fen: string): 'w' | 'b' {
   const parts = fen.split(' ');
   return parts[1] === 'b' ? 'b' : 'w';
@@ -218,6 +221,18 @@ export class StockfishEngine {
 
     const side = sideToMoveFromFen(fen);
     const linesByMultiPv = new Map<number, EngineLine>();
+    // Turning a line into readable moves replays it on a board, which is slow on phones.
+    // The engine prints many lines a second, so do it only for lines that get shown.
+    const sanCache = new Map<string, string[]>();
+    const sanFor = (pv: string[]): string[] => {
+      const key = pv.slice(0, 6).join(' ');
+      let san = sanCache.get(key);
+      if (!san) {
+        san = uciListToSan(fen, pv, 6);
+        sanCache.set(key, san);
+      }
+      return san;
+    };
     let bestScore: EngineScore = { cp: 0, mate: null };
     let bestDepth = 0;
     let bestPv: string[] = [];
@@ -226,7 +241,9 @@ export class StockfishEngine {
       let settled = false;
 
       const buildResult = (bestMoveFromEnd?: string | null): PositionEval => {
-        const sortedLines = [...linesByMultiPv.values()].sort((a, b) => a.multipv - b.multipv);
+        const sortedLines = [...linesByMultiPv.values()]
+          .sort((a, b) => a.multipv - b.multipv)
+          .map((ln) => ({ ...ln, pvSan: sanFor(ln.pv) }));
         const topLine = sortedLines[0];
         const finalBestMove =
           bestMoveFromEnd && bestMoveFromEnd !== '(none)'
@@ -242,12 +259,26 @@ export class StockfishEngine {
           bestMove: finalBestMove,
           bestMoveSan: uciToSan(fen, finalBestMove),
           pv: finalPv,
-          pvSan: uciListToSan(fen, finalPv, 6),
+          pvSan: sanFor(finalPv),
           lines: sortedLines,
         };
       };
 
+      // Progress reports go out a few times a second at most, always with the newest lines.
+      let updateTimer: ReturnType<typeof setTimeout> | null = null;
+      const scheduleUpdate = () => {
+        if (!onUpdate || updateTimer !== null) return;
+        updateTimer = setTimeout(() => {
+          updateTimer = null;
+          if (!settled) onUpdate(buildResult());
+        }, LIVE_UPDATE_INTERVAL_MS);
+      };
+
       const cleanup = () => {
+        if (updateTimer !== null) {
+          clearTimeout(updateTimer);
+          updateTimer = null;
+        }
         if (this.currentListener === listener) {
           this.currentListener = null;
         }
@@ -277,7 +308,7 @@ export class StockfishEngine {
             depth: parsed.depth,
             score: parsed.score,
             pv: parsed.pv,
-            pvSan: uciListToSan(fen, parsed.pv, 6),
+            pvSan: [],
           };
           linesByMultiPv.set(parsed.multipv, entry);
 
@@ -287,8 +318,8 @@ export class StockfishEngine {
             bestPv = parsed.pv;
           }
 
-          if (onUpdate && parsed.depth >= 4) {
-            onUpdate(buildResult());
+          if (parsed.depth >= 4) {
+            scheduleUpdate();
           }
         } else if (line.startsWith('bestmove ')) {
           settled = true;

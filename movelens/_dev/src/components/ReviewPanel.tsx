@@ -142,13 +142,25 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
 }) => {
   const [panelTab, setPanelTab] = useState<'review' | 'report'>('review');
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
+  const moveListWrapRef = useRef<HTMLDivElement | null>(null);
 
+  // Keep the active move visible by scrolling the move list only. scrollIntoView would also
+  // scroll the page on phones, moving the next-move button out from under the thumb.
   useEffect(() => {
-    if (panelTab === 'review' && activeMoveRef.current) {
-      activeMoveRef.current.scrollIntoView({
-        block: 'nearest',
-        behavior: 'smooth',
-      });
+    const el = activeMoveRef.current;
+    const wrap = moveListWrapRef.current;
+    if (panelTab !== 'review' || !el || !wrap) return;
+    const elRect = el.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    const margin = 6;
+    let delta = 0;
+    if (elRect.top < wrapRect.top + margin) {
+      delta = elRect.top - wrapRect.top - margin;
+    } else if (elRect.bottom > wrapRect.bottom - margin) {
+      delta = elRect.bottom - wrapRect.bottom + margin;
+    }
+    if (delta !== 0) {
+      wrap.scrollTo({ top: wrap.scrollTop + delta, behavior: 'smooth' });
     }
   }, [currentNodeId, panelTab]);
 
@@ -296,7 +308,8 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
     progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : 0;
 
   const summaryIntro = (() => {
-    if (!summary || !hasAnalysis) return '';
+    // A verdict on the whole game only makes sense once every move is analysed.
+    if (!summary || !isComplete) return '';
     const avgAcc = (summary.white.accuracy + summary.black.accuracy) / 2;
     if (avgAcc >= 84) return t(locale, 'summaryIntroHigh');
     if (avgAcc >= 68) return t(locale, 'summaryIntroMid');
@@ -626,7 +639,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
           </div>
 
           {/* Tree Move List */}
-          <div className="move-list-wrap">
+          <div className="move-list-wrap" ref={moveListWrapRef}>
             <div className="move-list">
               {moveRows.map((row) => (
                 <React.Fragment key={row.moveNumber}>
@@ -639,7 +652,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                         analysis={nodeAnalyses[row.white.id]}
                         active={currentNodeId === row.white.id}
                         activeRef={activeMoveRef}
-                        onSelect={() => onSelectNode(row.white!.id)}
+                        onSelectNode={onSelectNode}
                       />
                     ) : (
                       <span className="move-cell-empty" />
@@ -651,7 +664,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                         analysis={nodeAnalyses[row.black.id]}
                         active={currentNodeId === row.black.id}
                         activeRef={activeMoveRef}
-                        onSelect={() => onSelectNode(row.black!.id)}
+                        onSelectNode={onSelectNode}
                       />
                     ) : (
                       <span className="move-cell-empty" />
@@ -916,10 +929,10 @@ interface MoveCellProps {
   analysis?: MoveAnalysis;
   active: boolean;
   activeRef: React.MutableRefObject<HTMLButtonElement | null>;
-  onSelect: () => void;
+  onSelectNode: (nodeId: string) => void;
 }
 
-const MoveCell: React.FC<MoveCellProps> = ({ node, analysis, active, activeRef, onSelect }) => {
+const MoveCell: React.FC<MoveCellProps> = React.memo(({ node, analysis, active, activeRef, onSelectNode }) => {
   const cls = analysis?.classification;
   const showGlyph =
     cls === 'brilliant' ||
@@ -936,7 +949,7 @@ const MoveCell: React.FC<MoveCellProps> = ({ node, analysis, active, activeRef, 
       ref={active ? activeRef : undefined}
       type="button"
       className={`move-cell ${active ? 'is-active' : ''}`}
-      onClick={onSelect}
+      onClick={() => onSelectNode(node.id)}
     >
       <span className="move-san">
         <SanText san={node.san} />
@@ -945,4 +958,6 @@ const MoveCell: React.FC<MoveCellProps> = ({ node, analysis, active, activeRef, 
       {node.clock && <span className="move-clock tabular">{node.clock}</span>}
     </button>
   );
-};
+});
+
+MoveCell.displayName = 'MoveCell';

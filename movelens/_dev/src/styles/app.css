@@ -2161,30 +2161,32 @@ a:focus-visible {
     height: 44px;
   }
 
+  /* Thumb-sized coach buttons; the next button keeps its green from the base rule. */
   .coach-next-btn,
+  .coach-prev-btn,
+  .coach-action-btn {
+    height: 44px;
+  }
+
   .coach-prev-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text-primary);
+    width: 44px;
+  }
+
+  .coach-next-btn {
+    flex: 1 0 auto;
+    padding: 0 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .coach-action-btn {
+    padding: 0 9px;
+  }
 }
 
-.coach-prev-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-
-.coach-prev-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.coach-action-btn {
-    height: 38px;
+/* Very narrow phones: let the next button drop to its own full-width row instead of overflowing. */
+@media (max-width: 360px) {
+  .coach-actions-row {
+    flex-wrap: wrap;
   }
 }

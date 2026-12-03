@@ -10,7 +10,7 @@ interface EvalChartProps {
   onSelectPly: (ply: number) => void;
 }
 
-export const EvalChart: React.FC<EvalChartProps> = ({
+export const EvalChart: React.FC<EvalChartProps> = React.memo(({
   plies,
   positionEvals,
   moveAnalyses,
@@ -127,4 +127,6 @@ export const EvalChart: React.FC<EvalChartProps> = ({
       </svg>
     </div>
   );
-};
+});
+
+EvalChart.displayName = 'EvalChart';
