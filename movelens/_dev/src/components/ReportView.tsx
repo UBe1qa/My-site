@@ -76,6 +76,37 @@ export function findTurningPoint(
   return worst && worstLoss >= 15 ? worst : null;
 }
 
+/**
+ * When no single move decided the game but one side still ended up clearly ahead: the move that
+ * cost the loser the most. Lets the verdict say "it tilted bit by bit" instead of calling a
+ * lost game stable.
+ */
+export function findCostliestSlip(
+  tree: MoveTree,
+  nodeAnalyses: Record<string, MoveAnalysis>
+): MoveNode | null {
+  let last: MoveNode | null = null;
+  const worst: Record<'w' | 'b', { node: MoveNode | null; loss: number }> = {
+    w: { node: null, loss: 0 },
+    b: { node: null, loss: 0 },
+  };
+  for (const id of tree.mainlineIds) {
+    const node = tree.nodes[id];
+    const an = nodeAnalyses[id];
+    if (!node || node.ply <= 0 || !node.color || !an) continue;
+    last = node;
+    if (an.classification !== 'book' && an.winLoss > worst[node.color].loss) {
+      worst[node.color] = { node, loss: an.winLoss };
+    }
+  }
+  const lastAn = last ? nodeAnalyses[last.id] : null;
+  if (!last || !lastAn) return null;
+  const whiteWin = last.color === 'w' ? lastAn.winPctAfter : 100 - lastAn.winPctAfter;
+  const behind: 'w' | 'b' | null = whiteWin >= 80 ? 'b' : whiteWin <= 20 ? 'w' : null;
+  if (!behind) return null;
+  return worst[behind].loss >= 6.5 ? worst[behind].node : null;
+}
+
 const moveLabel = (n: MoveNode) => (n.color === 'w' ? `${n.moveNumber}. ` : `${n.moveNumber}... `);
 
 /** The verdict as plain text, so every place that sums the game up says the same thing. */
@@ -88,7 +119,12 @@ export function gameVerdictText(
   const intro = summaryIntroText(locale, summary);
   if (!intro || !tree) return intro;
   const turning = findTurningPoint(tree, nodeAnalyses);
-  return turning ? `${moveLabel(turning)}${turning.san}${t(locale, 'rpTurningPoint')}` : intro;
+  if (turning) return `${moveLabel(turning)}${turning.san}${t(locale, 'rpTurningPoint')}`;
+  const slip = findCostliestSlip(tree, nodeAnalyses);
+  if (slip) {
+    return `${t(locale, 'rpTiltedLead')}${moveLabel(slip)}${slip.san}${t(locale, 'rpTiltedTail')}`;
+  }
+  return intro;
 }
 
 function prefersReducedMotion(): boolean {
@@ -239,6 +275,11 @@ export const ReportView: React.FC<ReportViewProps> = ({
 
   // The single move that cost the most, for the one-line verdict.
   const turningPoint = useMemo(() => findTurningPoint(tree, nodeAnalyses), [tree, nodeAnalyses]);
+  // Or, when nothing that big happened, the loser's costliest move.
+  const slip = useMemo(
+    () => (turningPoint ? null : findCostliestSlip(tree, nodeAnalyses)),
+    [turningPoint, tree, nodeAnalyses]
+  );
 
   // Scrubbing the graph: which move the pointer is over.
   const [hoverPly, setHoverPly] = useState<number | null>(null);
@@ -308,9 +349,10 @@ export const ReportView: React.FC<ReportViewProps> = ({
 
   const seeInReview = t(locale, 'rpSeeInReview');
 
+  const verdictMove = turningPoint ?? slip;
   const verdict = !complete
     ? t(locale, 'rpFilling', { current: summary.analyzedPlies, total: summary.totalPlies })
-    : turningPoint
+    : verdictMove
     ? null
     : summaryIntroText(locale, summary);
 
@@ -355,16 +397,17 @@ export const ReportView: React.FC<ReportViewProps> = ({
       <p className="rp-verdict">
         {verdict ?? (
           <>
+            {!turningPoint && t(locale, 'rpTiltedLead')}
             <button
               type="button"
               className="rp-verdict-move"
-              onClick={() => onPickNode(turningPoint!.id)}
+              onClick={() => onPickNode(verdictMove!.id)}
               title={seeInReview}
             >
-              <span className="tabular">{moveLabel(turningPoint!)}</span>
-              <SanText san={turningPoint!.san} />
+              <span className="tabular">{moveLabel(verdictMove!)}</span>
+              <SanText san={verdictMove!.san} />
             </button>
-            {t(locale, 'rpTurningPoint')}
+            {t(locale, turningPoint ? 'rpTurningPoint' : 'rpTiltedTail')}
           </>
         )}
       </p>
