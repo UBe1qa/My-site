@@ -13,6 +13,7 @@
   - `src/lib/tree.ts` — 트리 기반 기보(`MoveTree`, 분기 생성·탐색·삭제) 및 잡힌 기물·기물 점수차 계산.
   - `src/lib/explain.ts` — 메이트 허용·기물 상실·기물 획득 기회 놓침 등 구체적 전술 해설 생성기.
   - `src/lib/sound.ts` — Web Audio API 합성 체스 착수·캡처·체크·캐슬링·정답 효과음.
+  - `public/sfx/index.html` — 효과음 후보를 한 화면에서 눌러 비교하는 따로 선 페이지(`/sfx/`, 검색 제외). 녹음 파일은 저장소에 없고, 주소 `#` 뒤에 적힌 미렐로 받기 주소를 `<audio>`로 바로 튼다(키는 저장소에 넣지 않는다). 소리를 정하면 지운다.
   - `src/lib/eval.ts` — 승률(Win%) 변환, 수 분류(`book/best/excellent/good/inaccuracy/mistake/blunder`), 백/흑 전체 및 구간별(오프닝/미들/엔드) 정확도 계산, UCI→SAN 변환.
   - `src/lib/chesscom.ts` — Chess.com Public API(`api.chess.com/pub/player/{user}/games/...`) 연동.
   - `src/lib/pgn.ts` — `chess.js` PGN 파싱, `[%clk]` 남은 시간 추출, 오페라 게임 샘플.

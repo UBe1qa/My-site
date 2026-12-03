@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#131519">
+<title>MoveLens 효과음 듣고 고르기</title>
+<style>
+  /* One dark look, the same ground as the MoveLens app. */
+  :root {
+    color-scheme: dark;
+    --bg: #131519; --surface: #1b1e25; --raised: #242833; --line: #2f3440;
+    --fg: #f1f4f8; --muted: #aab3c2; --accent: #8fb4ff; --pick: #9bd36a; --pick-ink: #10210a; --warn: #ffb4a6;
+    background: var(--bg);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 20px 170px;
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 6px; }
+  h2 { font-size: 18px; letter-spacing: -0.01em; margin: 30px 0 4px; }
+  p { margin: 0; color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .alert { margin-top: 14px; padding: 12px 14px; border: 1px solid #6b3a33; border-radius: 12px; background: #2a1c1a; color: var(--warn); font-size: 14px; }
+  .alert a { color: #ffd2c9; }
+
+  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+  .game {
+    display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px; text-align: left;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    transition: background-color .16s ease-out, border-color .16s ease-out;
+  }
+  .game:hover { background: var(--raised); }
+  .game.is-playing { border-color: var(--accent); background: var(--raised); }
+  .game b { display: block; font-size: 15px; font-weight: 650; }
+  .game small { display: block; color: var(--muted); font-size: 13px; }
+  .tri { flex: none; width: 0; height: 0; border-left: 11px solid var(--accent); border-block: 7px solid transparent; }
+  .game.is-playing .tri { width: 12px; height: 12px; border: 0; border-radius: 2px; background: var(--accent); }
+  .steps { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 10px; min-height: 22px; font-size: 13px; color: #6f7888; }
+  .steps span.is-on { color: var(--fg); font-weight: 650; }
+
+  .grid { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .row { display: grid; grid-template-columns: minmax(64px, 1.1fr) repeat(4, 1fr); align-items: stretch; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row > * { min-width: 0; display: flex; align-items: center; justify-content: center; min-height: 56px; }
+  .row .name { justify-content: flex-start; padding-left: 12px; font-size: 14px; font-weight: 650; }
+  .head > * { min-height: 44px; font-size: 13px; color: var(--muted); }
+  .head button { background: none; border: 0; width: 100%; height: 100%; font-size: 13px; color: var(--muted); padding: 0 2px; }
+  .head button:hover { color: var(--fg); }
+  .cell { background: none; border: 0; border-left: 1px solid var(--line); padding: 0; }
+  .dot {
+    width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--raised); border: 1px solid var(--line);
+    transition: background-color .16s ease-out, transform .16s ease-out, border-color .16s ease-out;
+  }
+  .dot::before { content: ""; width: 0; height: 0; margin-left: 3px; border-left: 10px solid var(--muted); border-block: 7px solid transparent; }
+  .cell:hover .dot { border-color: var(--muted); }
+  .cell:active .dot { transform: scale(.92); }
+  .cell[aria-pressed="true"] .dot { background: var(--pick); border-color: var(--pick); }
+  .cell[aria-pressed="true"] .dot::before { border-left-color: var(--pick-ink); }
+  .cell.is-broken .dot { border-color: #6b3a33; }
+  .cell.is-broken .dot::before { border: 0; margin: 0; width: 14px; height: 2px; background: var(--warn); transform: rotate(45deg); }
+  .cell.is-loading .dot { border-color: var(--accent); }
+
+  .note { margin-top: 10px; }
+  .bar {
+    position: fixed; inset: auto 0 0 0; z-index: 5; background: #0d0f13; border-top: 1px solid var(--line);
+    padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  .bar-in { max-width: 720px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .picked { flex: 1 1 100%; min-width: 0; font-size: 13px; color: var(--muted); }
+  .picked b { color: var(--fg); font-weight: 650; }
+  .bar button {
+    flex: 1 1 0; min-height: 44px; padding: 0 10px; white-space: nowrap; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--raised); font-size: 14px; font-weight: 650;
+    transition: background-color .16s ease-out;
+  }
+  .bar .go { background: var(--pick); border-color: var(--pick); color: var(--pick-ink); }
+  .bar .stop { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .bar .stop::before { content: ""; width: 11px; height: 11px; border-radius: 2px; background: currentColor; }
+  .bar .stop:disabled { color: #5d6573; cursor: default; }
+  .bar .stop:not(:disabled) { border-color: #e07a6a; color: var(--warn); }
+  #copyText { width: 100%; margin-top: 8px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>효과음 듣고 고르기</h1>
+  <p>세모를 누르면 소리가 납니다. 아이폰은 옆의 무음 스위치를 풀어야 들립니다.</p>
+  <div class="alert" id="noLinks" hidden>이 주소에는 소리 정보가 없습니다. 받은 링크 그대로 다시 열어 주세요.</div>
+  <div class="alert" id="broken" hidden>소리 파일을 받아 오지 못했습니다. <a id="brokenLink" href="#" target="_blank" rel="noopener">이 링크</a>를 한 번 열었다가 돌아와서 다시 눌러 보세요.</div>
+
+  <h2>한 판 들어 보기</h2>
+  <p>착수, 잡기, 캐슬링, 체크, 경기 끝이 이어서 나옵니다. 다른 것을 누르거나 아래 멈춤을 누르면 바로 끊깁니다.</p>
+  <div class="games" id="games"></div>
+  <div class="steps" id="steps" aria-live="off"></div>
+
+  <h2>소리 하나씩 고르기</h2>
+  <p>칸을 누르면 들리고, 그 줄의 선택이 됩니다. 맨 윗줄 이름을 누르면 그 세로줄로 전부 고릅니다.</p>
+  <div class="grid" id="grid"></div>
+  <p class="note">착수와 잡기는 실제 앱에서 여러 가지를 번갈아 낼 수 있습니다. 둘 이상 마음에 들면 복사한 글 뒤에 적어 주세요.</p>
+</main>
+
+<div class="bar">
+  <div class="bar-in">
+    <div class="picked" id="picked"></div>
+    <button class="stop" id="stop" disabled>멈춤</button>
+    <button id="playPick">고른 대로 듣기</button>
+    <button class="go" id="copy">선택 복사</button>
+  </div>
+  <textarea id="copyText" rows="2" readonly hidden></textarea>
+</div>
+
+<script>
+const SETS = [
+  { id: 'now', label: '지금 소리', short: '지금', hint: '앱의 합성음' },
+  { id: 'm1', label: '미렐로 1', short: '미렐로 1', hint: '첫째 녹음', take: 0 },
+  { id: 'm2', label: '미렐로 2', short: '미렐로 2', hint: '둘째 녹음', take: 1 },
+  { id: 'm3', label: '미렐로 3', short: '미렐로 3', hint: '셋째 녹음', take: 2 },
+];
+const KINDS = [
+  ['move', '착수'], ['capture', '잡기'], ['castle', '캐슬링'], ['check', '체크'],
+  ['gameover', '경기 끝'], ['correct', '정답'], ['wrong', '오답'],
+];
+const GAME = [['move', 0], ['move', .6], ['move', 1.2], ['capture', 1.8], ['move', 2.4], ['castle', 3.0],
+  ['move', 3.7], ['check', 4.3], ['move', 4.9], ['capture', 5.5], ['check', 6.1], ['gameover', 6.9]];
+const KIND_NAME = Object.fromEntries(KINDS);
+const SET = Object.fromEntries(SETS.map((s) => [s.id, s]));
+
+// The recordings stay on the service that made them; the address of this page says which ones.
+// Format after '#': kind.generation.key.key.key joined by '~'. Only that one host is ever used.
+const HOST = 'https://mirelo.ai/dl/';
+const links = {};
+(function readLinks() {
+  let raw = location.hash.slice(1);
+  try {
+    if (raw) localStorage.setItem('ml-sfx-links', raw);
+    else raw = localStorage.getItem('ml-sfx-links') || '';
+  } catch {}
+  for (const part of raw.split('~')) {
+    const [kind, gen, ...keys] = part.split('.');
+    if (!KIND_NAME[kind] || !/^[a-z0-9]{16,48}$/.test(gen || '')) continue;
+    links[kind] = keys.filter((k) => /^[A-Za-z0-9_-]{8,40}$/.test(k)).slice(0, 3).map((k, i) => `${HOST}${gen}/${i}?k=${k}`);
+  }
+  if (!Object.keys(links).length) document.getElementById('noLinks').hidden = false;
+})();
+
+const pick = Object.fromEntries(KINDS.map(([k]) => [k, null]));
+try { Object.assign(pick, JSON.parse(localStorage.getItem('ml-sfx-pick2') || '{}')); } catch {}
+
+// --- the app's present sounds: triangle-wave taps, copied from its sound.ts ---
+let ctx = null;
+function audio() {
+  if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; ctx = new C(); }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  return ctx;
+}
+const liveNodes = new Set();
+function tap(c, time, freq, peak, dur) {
+  const osc = c.createOscillator(), gain = c.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq, time);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.42, time + dur);
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(peak, time + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+  osc.connect(gain); gain.connect(c.destination);
+  liveNodes.add(osc); osc.onended = () => liveNodes.delete(osc);
+  osc.start(time); osc.stop(time + dur + 0.01);
+}
+const NOW = {
+  move: [[0, 210, .22, .065]], capture: [[0, 165, .34, .09], [.012, 320, .14, .05]],
+  castle: [[0, 210, .2, .06], [.085, 250, .22, .065]], check: [[0, 520, .2, .09], [.075, 680, .18, .12]],
+  gameover: [[0, 330, .18, .14], [.11, 260, .2, .22]], correct: [[0, 523.25, .18, .1], [.09, 659.25, .22, .16]],
+  wrong: [[0, 195, .22, .12], [.1, 155, .22, .16]],
+};
+
+// --- the recordings: one audio element each, fetched the first time it is needed ---
+const players = {};
+function cells(set, kind) { return document.querySelectorAll(`.cell[data-set="${set}"][data-kind="${kind}"]`); }
+function player(set, kind) {
+  const url = links[kind]?.[SET[set].take];
+  if (!url) return null;
+  const key = set + '/' + kind;
+  if (players[key]) return players[key];
+  const el = new Audio();
+  el.preload = 'auto';
+  const p = { el, url, failed: false, ready: null };
+  p.ready = new Promise((resolve) => {
+    const done = () => { cells(set, kind).forEach((c) => c.classList.remove('is-loading')); resolve(); };
+    el.addEventListener('canplaythrough', done, { once: true });
+    el.addEventListener('error', () => {
+      p.failed = true;
+      cells(set, kind).forEach((c) => c.classList.add('is-broken'));
+      document.getElementById('brokenLink').href = url;
+      document.getElementById('broken').hidden = false;
+      done();
+    }, { once: true });
+    setTimeout(done, 8000);
+  });
+  cells(set, kind).forEach((c) => c.classList.add('is-loading'));
+  el.src = url;
+  el.load();
+  return (players[key] = p);
+}
+
+// Everything that is sounding or about to, so one press can silence all of it.
+let run = 0;
+let timers = [];
+function silence() {
+  run++;
+  timers.forEach(clearTimeout); timers = [];
+  for (const node of liveNodes) { try { node.onended = null; node.stop(); node.disconnect(); } catch {} }
+  liveNodes.clear();
+  for (const p of Object.values(players)) { try { p.el.pause(); } catch {} }
+}
+function sound(set, kind, at = 0) {
+  if (set === 'now') {
+    const c = audio();
+    for (const [d, f, pk, dur] of NOW[kind]) tap(c, c.currentTime + at + d, f, pk, dur);
+    return;
+  }
+  const p = player(set, kind);
+  if (!p || p.failed) return;
+  const mine = run;
+  const go = () => { if (mine !== run) return; try { p.el.currentTime = 0; } catch {} p.el.play().catch(() => {}); };
+  if (at > 0) timers.push(setTimeout(go, at * 1000));
+  else go();
+}
+// Phones only let a sound start from a touch. Touching every element once, muted, lets a timer start it later.
+function unlock(p) {
+  const el = p.el;
+  el.muted = true;
+  const back = () => { el.pause(); try { el.currentTime = 0; } catch {} el.muted = false; };
+  el.play().then(back, () => { el.muted = false; });
+}
+
+function stopGame() {
+  silence();
+  document.querySelectorAll('.game.is-playing').forEach((b) => b.classList.remove('is-playing'));
+  document.getElementById('steps').replaceChildren();
+  document.getElementById('stop').disabled = true;
+}
+async function playGame(setFor, button) {
+  stopGame();
+  const mine = run;
+  button?.classList.add('is-playing');
+  document.getElementById('stop').disabled = false;
+  const needed = [...new Set(GAME.map(([k]) => setFor(k) + '/' + k))].map((key) => key.split('/')).filter(([s]) => s !== 'now');
+  if (needed.length < GAME.length) audio();
+  const ps = needed.map(([s, k]) => player(s, k)).filter(Boolean);
+  ps.forEach(unlock);
+  // Wait until every sound of this run is there, so the rhythm is even.
+  await Promise.all(ps.map((p) => p.ready));
+  if (mine !== run) return;
+  const steps = document.getElementById('steps');
+  const marks = GAME.map(([k]) => { const s = document.createElement('span'); s.textContent = KIND_NAME[k]; steps.append(s); return s; });
+  GAME.forEach(([k, t], i) => {
+    sound(setFor(k), k, t + 0.05);
+    timers.push(setTimeout(() => { marks.forEach((m) => m.classList.remove('is-on')); marks[i].classList.add('is-on'); }, t * 1000 + 50));
+  });
+  timers.push(setTimeout(stopGame, (GAME.at(-1)[1] + 1.4) * 1000));
+}
+
+function save() { try { localStorage.setItem('ml-sfx-pick2', JSON.stringify(pick)); } catch {} }
+function summary() {
+  const el = document.getElementById('picked');
+  const done = KINDS.filter(([k]) => pick[k] && SET[pick[k]]);
+  if (!done.length) { el.textContent = '아직 고른 소리가 없습니다.'; return; }
+  const same = done.length === KINDS.length && done.every(([k]) => pick[k] === pick.move);
+  el.innerHTML = same
+    ? `전부 <b>${SET[pick.move].label}</b>`
+    : done.map(([k, n]) => `${n} <b>${SET[pick[k]].short}</b>`).join(' · ') + (done.length < KINDS.length ? ` (${KINDS.length - done.length}개 남음)` : '');
+}
+function pickText() {
+  return 'MoveLens 효과음 선택: ' + KINDS.map(([k, n]) => `${n}=${pick[k] && SET[pick[k]] ? SET[pick[k]].label : '안 고름'}`).join(', ');
+}
+function refresh() {
+  document.querySelectorAll('.cell').forEach((b) => b.setAttribute('aria-pressed', String(pick[b.dataset.kind] === b.dataset.set)));
+  summary();
+}
+
+const games = document.getElementById('games');
+for (const s of SETS) {
+  const b = document.createElement('button');
+  b.className = 'game'; b.type = 'button';
+  b.innerHTML = `<span class="tri"></span><span><b>${s.label}</b><small>${s.hint}</small></span>`;
+  b.addEventListener('click', () => (b.classList.contains('is-playing') ? stopGame() : playGame(() => s.id, b)));
+  games.append(b);
+}
+const grid = document.getElementById('grid');
+const head = document.createElement('div');
+head.className = 'row head';
+head.innerHTML = '<span class="name"></span>';
+for (const s of SETS) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = s.short; b.title = s.label + '(으)로 전부 고르기';
+  b.addEventListener('click', () => { stopGame(); for (const [k] of KINDS) pick[k] = s.id; save(); refresh(); sound(s.id, 'move'); });
+  const wrap = document.createElement('span'); wrap.append(b); head.append(wrap);
+}
+grid.append(head);
+for (const [k, name] of KINDS) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<span class="name">${name}</span>`;
+  for (const s of SETS) {
+    const b = document.createElement('button');
+    b.className = 'cell'; b.type = 'button'; b.dataset.kind = k; b.dataset.set = s.id;
+    b.setAttribute('aria-label', `${name}, ${s.label}`);
+    b.innerHTML = '<span class="dot"></span>';
+    b.addEventListener('click', () => { stopGame(); sound(s.id, k); pick[k] = s.id; save(); refresh(); });
+    row.append(b);
+  }
+  grid.append(row);
+}
+document.getElementById('playPick').addEventListener('click', () => playGame((k) => (pick[k] && SET[pick[k]] ? pick[k] : 'now'), null));
+document.getElementById('stop').addEventListener('click', stopGame);
+document.getElementById('copy').addEventListener('click', async (e) => {
+  const text = pickText(), box = document.getElementById('copyText');
+  try { await navigator.clipboard.writeText(text); e.target.textContent = '복사됨'; setTimeout(() => (e.target.textContent = '선택 복사'), 1600); }
+  catch { box.hidden = false; box.value = text; box.focus(); box.select(); }
+});
+refresh();
+</script>
+</body>
+</html>
