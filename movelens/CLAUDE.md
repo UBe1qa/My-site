@@ -13,7 +13,7 @@
   - `src/lib/tree.ts` — 트리 기반 기보(`MoveTree`, 분기 생성·탐색·삭제) 및 잡힌 기물·기물 점수차 계산.
   - `src/lib/explain.ts` — 메이트 허용·기물 상실·기물 획득 기회 놓침 등 구체적 전술 해설 생성기.
   - `src/lib/sound.ts` — 효과음. 기본 묶음 `studio`는 `public/sounds/studio/`의 WAV 일곱 개(착수·잡기·캐슬링·체크·경기 끝·정답·오답), `classic`은 예전 Web Audio 합성음. 파일을 못 받으면 합성음으로 대신한다. 설정 `soundSet`(보드 탭 '효과음 종류')으로 고른다. 파일은 미렐로로 종류마다 세 개씩 뽑아 사용자가 귀로 고른 것이고(Claude는 소리를 들을 수 없다), 앞뒤 빈 구간 자르기와 크기 맞추기는 `tools/trim-sounds.mjs`.
-  - `src/lib/eval.ts` — 승률(Win%) 변환, 수 분류(`book/best/excellent/good/inaccuracy/mistake/blunder`), 백/흑 전체 및 구간별(오프닝/미들/엔드) 정확도 계산, UCI→SAN 변환.
+  - `src/lib/eval.ts` — 승률(Win%) 변환, 수 분류(`book/best/excellent/good/inaccuracy/mistake/blunder`), 백/흑 전체 및 구간별(오프닝/미들/엔드) 정확도 계산, UCI→SAN 변환. `pickShownEval`: 한 국면에는 엔진 결과 하나만 보인다(저장된 분석 결과 → 실시간 탐색이 그만큼 깊어지거나 끝나면 실시간 결과). 평가 막대·수 카드·화살표·추천 수 목록이 모두 이 결과 하나를 읽어서, 국면 평가치는 늘 첫 추천 수의 평가치와 같다.
   - `src/lib/chesscom.ts` — Chess.com Public API(`api.chess.com/pub/player/{user}/games/...`) 연동.
   - `src/lib/pgn.ts` — `chess.js` PGN 파싱, `[%clk]` 남은 시간 추출, 오페라 게임 샘플.
   - `src/lib/share.ts` — 공유 URL(`?user=&game=` / `#pgn=`) 인코딩·디코딩.

@@ -507,3 +507,19 @@ export const CLASSIFICATION_META: Record<
   miss: { symbol: '✕', color: '#E2457B', bg: 'rgba(226, 69, 123, 0.16)' },
   blunder: { symbol: '??', color: '#E5393A', bg: 'rgba(229, 57, 58, 0.16)' },
 };
+
+/**
+ * One position shows one engine result. The stored review result stays until the live search of
+ * the same position is at least as deep, or has finished; from then on the live result is shown.
+ * The score on the bar, the best-move arrow and the candidate lines all read the result this
+ * returns, so the position's score always equals its best candidate's score.
+ */
+export function pickShownEval(
+  stored: PositionEval | null | undefined,
+  live: PositionEval | null | undefined,
+  liveDone: boolean
+): PositionEval | null {
+  if (!stored) return live ?? null;
+  if (!live || !live.lines || live.lines.length === 0) return stored;
+  return liveDone || live.depth >= stored.depth ? live : stored;
+}
