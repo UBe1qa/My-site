@@ -1530,6 +1530,7 @@ export const App: React.FC = () => {
                 <CapturedStrip
                   pieces={topPlayer.capturedPieces}
                   advantage={topPlayer.advantage}
+                  color={topPlayer.isWhite ? 'b' : 'w'}
                 />
               </div>
               {topPlayer.clock && <span className="player-clock tabular">{topPlayer.clock}</span>}
@@ -1562,6 +1563,7 @@ export const App: React.FC = () => {
                 <CapturedStrip
                   pieces={bottomPlayer.capturedPieces}
                   advantage={bottomPlayer.advantage}
+                  color={bottomPlayer.isWhite ? 'b' : 'w'}
                 />
               </div>
               {bottomPlayer.clock && (

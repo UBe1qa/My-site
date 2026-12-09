@@ -400,7 +400,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                               ? `${currentNode.moveNumber}. `
                               : `${currentNode.moveNumber}... `}
                           </span>
-                          <SanText san={currentNode.san} />
+                          <SanText san={currentNode.san} color={currentNode.color} />
                         </>
                       )}
                     </span>
