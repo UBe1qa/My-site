@@ -38,7 +38,7 @@ import {
 } from './lib/tree';
 import { StockfishEngine } from './lib/stockfish';
 import { buildShareUrl, parseShareUrl } from './lib/share';
-import { playChessSound } from './lib/sound';
+import { playChessSound, preloadSoundSet } from './lib/sound';
 import { t } from './i18n';
 import { ChessBoard, type BoardArrow } from './components/ChessBoard';
 import { EvalBar } from './components/EvalBar';
@@ -152,22 +152,34 @@ export const App: React.FC = () => {
     saveSettings(next);
   }, []);
 
+  // Recorded sound sets are fetched on the first touch or key press, so the first move already has its sound.
+  useEffect(() => {
+    if (!settings.soundEnabled || settings.soundSet === 'classic') return;
+    const warm = () => preloadSoundSet(settings.soundSet);
+    window.addEventListener('pointerdown', warm, { once: true, capture: true });
+    window.addEventListener('keydown', warm, { once: true, capture: true });
+    return () => {
+      window.removeEventListener('pointerdown', warm, { capture: true });
+      window.removeEventListener('keydown', warm, { capture: true });
+    };
+  }, [settings.soundEnabled, settings.soundSet]);
+
   const playNodeSound = useCallback(
     (node: MoveNode | undefined) => {
       if (!node || node.ply === 0) return;
       if (node.isCheckmate || node.isDraw) {
-        playChessSound('gameover', settings.soundEnabled);
+        playChessSound('gameover', settings.soundEnabled, settings.soundSet);
       } else if (node.inCheck) {
-        playChessSound('check', settings.soundEnabled);
+        playChessSound('check', settings.soundEnabled, settings.soundSet);
       } else if (node.isCastle) {
-        playChessSound('castle', settings.soundEnabled);
+        playChessSound('castle', settings.soundEnabled, settings.soundSet);
       } else if (node.isCapture) {
-        playChessSound('capture', settings.soundEnabled);
+        playChessSound('capture', settings.soundEnabled, settings.soundSet);
       } else {
-        playChessSound('move', settings.soundEnabled);
+        playChessSound('move', settings.soundEnabled, settings.soundSet);
       }
     },
-    [settings.soundEnabled]
+    [settings.soundEnabled, settings.soundSet]
   );
 
   // Init Stockfish WASM worker on mount
@@ -892,7 +904,7 @@ export const App: React.FC = () => {
 
         // If user played the exact engine best move -> instant success!
         if (playedUci.toLowerCase() === retryState.bestUci.toLowerCase()) {
-          playChessSound('correct', settings.soundEnabled);
+          playChessSound('correct', settings.soundEnabled, settings.soundSet);
           const added = addOrGetChildMove(tree, currentNode.id, playedUci, 'user');
           if (added) {
             setTree(added.tree);
@@ -906,7 +918,7 @@ export const App: React.FC = () => {
 
         // If user repeated the same blunder/mistake -> instant wrong!
         if (origNode?.uci?.toLowerCase() === playedUci.toLowerCase()) {
-          playChessSound('wrong', settings.soundEnabled);
+          playChessSound('wrong', settings.soundEnabled, settings.soundSet);
           setRetryState({ ...retryState, status: 'wrong', triedSan: mv.san });
           return false;
         }
@@ -934,7 +946,7 @@ export const App: React.FC = () => {
                 check.classification === 'great' ||
                 check.classification === 'brilliant'
               ) {
-                playChessSound('correct', settings.soundEnabled);
+                playChessSound('correct', settings.soundEnabled, settings.soundSet);
                 const added = addOrGetChildMove(tree, currentNode.id, playedUci, 'user');
                 if (added) {
                   setTree(added.tree);
@@ -947,7 +959,7 @@ export const App: React.FC = () => {
                   setRetryState({ ...retryState, status: 'correct', triedSan: mv.san });
                 }
               } else {
-                playChessSound('wrong', settings.soundEnabled);
+                playChessSound('wrong', settings.soundEnabled, settings.soundSet);
                 setRetryState({ ...retryState, status: 'wrong', triedSan: mv.san });
               }
             })
@@ -955,7 +967,7 @@ export const App: React.FC = () => {
           return false;
         }
 
-        playChessSound('wrong', settings.soundEnabled);
+        playChessSound('wrong', settings.soundEnabled, settings.soundSet);
         setRetryState({ ...retryState, status: 'wrong', triedSan: mv.san });
         return false;
       }
@@ -986,6 +998,7 @@ export const App: React.FC = () => {
       playNodeSound,
       retryState,
       settings.soundEnabled,
+      settings.soundSet,
       tree,
     ]
   );

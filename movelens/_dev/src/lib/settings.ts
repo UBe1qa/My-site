@@ -1,4 +1,5 @@
 import type { AppSettings, BoardThemeId, Locale } from '../types/chess';
+import { SOUND_SETS, type SoundSetId } from './sound';
 
 const STORAGE_KEY = 'movelens_settings_v1';
 
@@ -18,6 +19,7 @@ export function getDefaultSettings(): AppSettings {
     showPlayedArrow: true,
     autoAnalyze: true,
     soundEnabled: true,
+    soundSet: 'studio',
     recentUsers: [],
     lastUsername: '',
   };
@@ -68,6 +70,7 @@ export function decodeSettings(raw: unknown): AppSettings {
       typeof obj.showPlayedArrow === 'boolean' ? obj.showPlayedArrow : def.showPlayedArrow,
     autoAnalyze: typeof obj.autoAnalyze === 'boolean' ? obj.autoAnalyze : def.autoAnalyze,
     soundEnabled: typeof obj.soundEnabled === 'boolean' ? obj.soundEnabled : def.soundEnabled,
+    soundSet: SOUND_SETS.includes(obj.soundSet as SoundSetId) ? (obj.soundSet as SoundSetId) : def.soundSet,
     recentUsers,
     lastUsername: typeof obj.lastUsername === 'string' ? obj.lastUsername : def.lastUsername,
   };
