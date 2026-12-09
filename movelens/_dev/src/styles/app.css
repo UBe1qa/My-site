@@ -407,6 +407,20 @@ a:focus-visible {
   transform: translateY(-0.5px);
 }
 
+/* Whose piece a figurine is: White's is solid ivory, Black's is dark with a light rim (the rim keeps it readable on the dark panels). */
+.piece-w {
+  color: #f4f1e9;
+}
+
+.piece-b {
+  fill: #0c0f14;
+  stroke: #c6cdd9;
+  stroke-width: 2.3;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+  overflow: visible;
+}
+
 .captured-diff {
   font-size: 11px;
   font-weight: 700;
@@ -1549,19 +1563,21 @@ a:focus-visible {
 }
 
 .side-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-sizing: border-box;
 }
 
+/* Round stones, not squares: a dark square with a rim read as an unticked checkbox. */
 .side-dot.is-white {
-  background: #f1eee7;
+  background: #f4f1e9;
 }
 
 .side-dot.is-black {
-  background: #1c2028;
+  background: #0c0f14;
+  border: 1.5px solid #c6cdd9;
 }
 
 .rating-muted {
