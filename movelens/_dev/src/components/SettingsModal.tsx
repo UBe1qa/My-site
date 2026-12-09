@@ -238,6 +238,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <p className="install-hint">{t(locale, 'installHint')}</p>
             </>
           )}
+          <p className="made-by">
+            {t(locale, 'madeBy')}{' '}
+            <a href="https://lumenlab.page" target="_blank" rel="noopener">
+              Lumen Lab
+            </a>
+          </p>
         </div>
       </div>
     </div>

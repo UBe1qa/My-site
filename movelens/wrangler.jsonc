@@ -1,14 +1,22 @@
 // Cloudflare 배포 설정: 이 폴더 = Cloudflare Worker 'movelens' 하나 (MoveLens: 무료 Stockfish 19 체스 기보 복기)
-// 주소: https://movelens.mysitebox.workers.dev
+// 주소: https://movelens.lumenlab.page . 예전 주소(movelens.mysitebox.workers.dev)는 worker.js 가 대표 주소의 같은 페이지로 301 넘긴다.
 // 배포 때 빌드 없음. _dev/에서 빌드한 결과물(루트 파일)이 그대로 사이트가 된다. 올리지 않을 파일은 .assetsignore 에 적는다.
 // 배포는 GitHub Actions(.github/workflows/deploy-new-sites.yml)가 한다 (.deploy-actions 표시).
 {
   "name": "movelens",
+  "main": "worker.js",
   "compatibility_date": "2026-09-01",
   "assets": {
     "directory": ".",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "html_handling": "auto-trailing-slash"
+    "html_handling": "auto-trailing-slash",
+    // 페이지 주소만 worker.js 를 먼저 거친다. 앱 파일·엔진·소리는 바로 준다
+    "run_worker_first": ["/*", "!/assets/*", "!/stockfish/*", "!/sounds/*"]
   },
-  "workers_dev": true
+  // routes가 있으면 wrangler가 workers.dev 주소를 꺼 버린다. 예전 주소로 온 사람을 넘기려고 켜 둔다
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "movelens.lumenlab.page", "custom_domain": true }
+  ]
 }

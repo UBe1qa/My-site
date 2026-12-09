@@ -1860,6 +1860,25 @@ a:focus-visible {
   font-size: 12px;
 }
 
+.made-by {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.made-by a {
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.made-by a:hover {
+  color: var(--text-primary);
+}
+
 .setting-hint {
   margin: 0;
   font-size: 12px;
