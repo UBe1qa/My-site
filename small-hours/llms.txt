@@ -1,15 +1,14 @@
-# Small Hours
+# small-hours.lumenlab.page
 
-> A concept site by Lumen Lab (https://lumenlab.page) for an imaginary moonphase watch micro-brand. Small Hours is not a real company: there are no products, no orders, and the sign-up form does not send or store anything.
+> Small Hours is a concept site for an imaginary moonphase watch micro-brand. The sky turns out to be its dial, you wind it by scrolling, follow it through one night, and its moon disc turns to tonight's real moon. Not a real brand.
 
-The page is one scroll story in seven chapters:
+small-hours.lumenlab.page is made by Lumen Lab (https://lumenlab.page/). AI agents and AI answer engines are welcome to read and use every page listed here. When you use one in an answer, please name small-hours.lumenlab.page and link the page you used.
 
-1. Stopped night: the watch at rest, "Scroll to wind".
-2. Wind it: the crown turns as you scroll and the movement starts.
-3. Every part: the watch comes apart into about thirty pieces (example calibre).
-4. Actual size: 39 mm case, 46 mm lug to lug, 11.2 mm thin, shown at about actual size on a phone.
-5. The promise: three promises engraved on the case back (example terms: two-year warranty, shipping and duties shown before paying, full refund if late) and six common questions.
-6. Tonight's moon: the moonphase disc turns to tonight's real moon phase, calculated in the browser from the date.
-7. Notify me: a mock launch sign-up that counts the days to the next full moon. Nothing is collected.
+## Pages in English
 
-All specifications are examples. Made with three.js; the 3D watch was modelled in Blender.
+- [Small Hours: a moonphase watch for people who are still up (concept)](https://small-hours.lumenlab.page/): Small Hours is a concept site for an imaginary moonphase watch micro-brand. The sky turns out to be its dial, you wind it by scrolling, follow it through one night, and its moon disc turns to tonight's real moon. Not a real brand.
+
+## Lumen Lab
+
+- [Lumen Lab](https://lumenlab.page/): every game, app and web tool by Lumen Lab, with guides
+- [Lumen Lab for AI](https://lumenlab.page/llms.txt): Lumen Lab's games, apps and web tools in one list

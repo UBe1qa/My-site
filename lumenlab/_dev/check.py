@@ -110,7 +110,7 @@ def sub_file(r):
 SUB = re.compile(r'https://[a-z0-9-]+\.lumenlab\.page/.*')
 
 with sync_playwright() as p:
-    br = p.chromium.launch(executable_path=next((x for x in ('/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium') if os.path.exists(x)), None))  # 작업 공간마다 브라우저 자리가 다름
+    br = p.chromium.launch(executable_path=next((x for x in ('/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', '/opt/pw-browsers/chromium') if os.path.exists(x)), None))  # 작업 공간마다 브라우저 자리가 다름
     seen = set()
     for path in PAGES:
         for w in (320, 390, 1366):
@@ -327,7 +327,8 @@ with sync_playwright() as p:
     c.close()
 
     # ── 한국어 홈 「창 안으로」(2026-11-19, 틀 문서 My-site-private reports/lumenlab/2026-11-19-홈-디자인-틀.md) ──
-    # 높이 610svh 칸 안에 100svh 고정 장면 하나: u = 그 칸을 몇 화면 내렸나. 0~1.15 거리 → 진열창 속, 1.3 에서 작업대(작품 멈춤 자리 u 1.75·2.75·3.75·4.75), 6.1 에서 걸이판.
+    # 높이 710svh 칸 안에 100svh 고정 장면 하나: u = 그 칸을 몇 화면 내렸나. 0~1.15 거리 → 진열창 속, 1.3 에서 작업대(작품 멈춤 자리 u 1.75·2.75·3.75·4.75·5.75), 7.1 에서 걸이판.
+    # 작품 다섯(12-09 MoveLens를 맨 앞에): 0 MoveLens · 1 병아리 구조대 · 2 Owlight · 3 세트노트 · 4 다음 작품
     # 작품 넷은 옆으로 넘어감(11-24 사용자 「왼쪽오른쪽으로 스와이프」 → 「스크롤 내리면 (옆을 안 보고) 다음 칸이 뜸」: 내려도 옆으로 하나씩). BENCH.go(k, 바로) / BENCH.set(두 작품 사이 실수)
     HX0 = 1.3; HB = 1.75
     HU = "(u)=>{const w=document.querySelector('.walk');scrollTo({top:w.offsetTop+u*document.getElementById('hero').clientHeight,behavior:'instant'})}"
@@ -344,8 +345,8 @@ with sync_playwright() as p:
         nav:document.getElementById('nav').classList.contains('solid'),chs,cur:[...document.querySelectorAll('.chaps button')].findIndex(b=>b.hasAttribute('aria-current')),
         chaps:R(document.querySelector('.chaps')),chapsOn:op(document.querySelector('.chaps')),win:G.win?{l:G.win.x,t:G.win.y,r:G.win.x+G.win.w,b:G.win.y+G.win.h}:null,top:G.top,
         h1:R(document.querySelector('.say h1')),sub:R(document.querySelector('.say p')),hint:R(document.getElementById('hint')),navb:R(document.getElementById('nav')).b,
-        vid:(v=>v?{paused:v.paused,ready:v.readyState}:null)(document.querySelector('.ch video')),pop:sc(document.getElementById('pop')),popR:R(document.getElementById('pop')),
-        chips:document.querySelectorAll('.o-set .chip.on').length,chipR:[...document.querySelectorAll('.o-set .chip')].map(R),tagR:[...document.querySelectorAll('.o-next .tag')].map(R),sp:!!window.__scenePaused,rp:!!window.__roomPaused,
+        vids:[...document.querySelectorAll('.ch')].map(c=>(v=>v?{paused:v.paused,ready:v.readyState}:null)(c.querySelector('video'))),pop:sc(document.getElementById('pop')),popR:R(document.getElementById('pop')),
+        chips:document.querySelectorAll('.o-set .chip.on').length,mchips:document.querySelectorAll('.o-ml .chip.on').length,mchipR:[...document.querySelectorAll('.o-ml .chip')].map(R),chipR:[...document.querySelectorAll('.o-set .chip')].map(R),tagR:[...document.querySelectorAll('.o-next .tag')].map(R),sp:!!window.__scenePaused,rp:!!window.__roomPaused,
         sw:document.documentElement.scrollWidth,iw:innerWidth,ih:innerHeight}}"""
     hit = lambda a, b, m=0: a and b and a['l'] < b['r'] - m and a['r'] > b['l'] + m and a['t'] < b['b'] - m and a['b'] > b['t'] + m
     inside = lambda a, iw, ih: a['l'] >= 0 and a['r'] <= iw + .5 and a['t'] >= 0 and a['b'] <= ih + .5
@@ -358,19 +359,21 @@ with sync_playwright() as p:
         if not inside(s0['win'], w, h): bad.append(f"진열창이 화면 밖 {s0['win']}")
         if not inside(s0['hint'], w, h) or hit(s0['hint'], s0['h1']) or hit(s0['hint'], s0['sub']): bad.append('안내 알약')
         if s0['h1']['l'] < 0 or s0['h1']['r'] > w: bad.append('한마디가 화면 밖')
-        for k in range(4):
-            pg.evaluate(HU, HB); pg.evaluate(HK, k); pg.wait_for_timeout(350 if k != 1 else 800); s = pg.evaluate(HS); ch = s['chs'][k]
+        # MoveLens 알림(12-09)은 짙은 바탕 카드라 뒤 건물에 걸려도 읽힘: 화면 안, 진열창(작업실 창)과 안내 알약은 가리지 않게
+        for k in range(5):
+            pg.evaluate(HU, HB); pg.evaluate(HK, k); pg.wait_for_timeout(350 if k not in (0, 2) else 1100); s = pg.evaluate(HS); ch = s['chs'][k]
             if not (ch['on'] and ch['op'] > .98 and ch['pop'] > .98 and s['cur'] == k): bad.append(f'장 {k} 안 켜짐')
             if not inside(ch['plate'], w, h): bad.append(f"장 {k} 앞판 글이 화면 밖 {ch['plate']}")
             if hit(ch['plate'], ch['obj'], 2): bad.append(f'장 {k} 앞판 글이 작품과 겹침')
             if hit(ch['plate'], s['chaps']) or hit(ch['obj'], s['chaps'], 2): bad.append(f'장 {k} 알약 줄과 겹침')
             if ch['obj']['t'] < s['navb'] or not inside(ch['obj'], w, h): bad.append(f"장 {k} 작품이 화면·막대 밖 {ch['obj']}")
-            if k == 1 and (hit(s['popR'], ch['plate']) or not inside(s['popR'], w, h) or s['popR']['t'] < s['chaps']['b'] - 1): bad.append('Owlight 패널 자리')
-            if k == 2 and any(hit(r, ch['plate']) or not inside(r, w, h) for r in s['chipR']): bad.append('기록 조각 자리')
-            if k == 3 and any(not inside(r, w, h) for r in s['tagR']): bad.append(f"천 꼬리표가 화면 밖 {[round(r['l']) for r in s['tagR']]}")
+            if k == 0 and any(hit(r, ch['plate']) or not inside(r, w, h) or r['t'] < s['chaps']['b'] - 1 for r in s['mchipR']): bad.append(f"MoveLens 조각 자리 {[(round(r['l']), round(r['t']), round(r['r'])) for r in s['mchipR']]}")
+            if k == 2 and (hit(s['popR'], ch['plate']) or not inside(s['popR'], w, h) or s['popR']['t'] < s['chaps']['b'] - 1): bad.append('Owlight 패널 자리')
+            if k == 3 and any(hit(r, ch['plate']) or not inside(r, w, h) for r in s['chipR']): bad.append('기록 조각 자리')
+            if k == 4 and any(not inside(r, w, h) for r in s['tagR']): bad.append(f"천 꼬리표가 화면 밖 {[round(r['l']) for r in s['tagR']]}")
             if not ch['btn']: bad.append(f'장 {k} 단추가 가려져 안 눌림')
             if s['sw'] > w: bad.append(f"가로 넘침 {s['sw']}")
-        ok(not bad and not errs, f"/ {w}x{h} 홈 자리: {bad or '첫 화면·장 넷 모두 제자리'} {errs[:1]}")
+        ok(not bad and not errs, f"/ {w}x{h} 홈 자리: {bad or '첫 화면·장 다섯 모두 제자리'} {errs[:1]}")
         c.close()
     # 내리는 만큼: 거리가 진열창 쪽으로 커지고 한마디가 빠지고, 창 안(작업실)이 나타나고, 장마다 그 장만 켜지고 알약 표시, 영상은 첫 장에서만 돌고
     # Owlight 패널은 다 커지고 기록 조각 셋이 다 뜸, 캔버스는 보이는 쪽만 그림. 맨 위로 올리면 처음 그대로
@@ -379,15 +382,16 @@ with sync_playwright() as p:
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(BASE + '/'); pg.wait_for_timeout(1500)
         a = pg.evaluate(HS); pg.evaluate(HU, .6); pg.wait_for_timeout(300); b = pg.evaluate(HS); pg.evaluate(HU, 1.2); pg.wait_for_timeout(300); d = pg.evaluate(HS)
         st = []
-        for k in range(4):
-            pg.evaluate(HU, HB); pg.evaluate(HK, k); pg.wait_for_timeout(900); st.append(pg.evaluate(HS))
+        for k in range(5):
+            pg.evaluate(HU, HB); pg.evaluate(HK, k); pg.wait_for_timeout(1200 if k == 0 else 900); st.append(pg.evaluate(HS))
         pg.evaluate(HU, 0); pg.wait_for_timeout(400); z = pg.evaluate(HS)
         one = all(sum(1 for ch in s['chs'] if ch['on']) == 1 and all(ch['hid'] for j, ch in enumerate(s['chs']) if j != k) for k, s in enumerate(st))
         good = (a['s'] == 1 and a['say'] == 1 and a['room'] == 0 and not a['nav'] and a['cur'] == -1 and a['chapsOn'] == 0 and a['rp'] and not a['sp']
                 and b['s'] > 1.1 and b['say'] < .05 and b['scene'] == 1 and d['room'] == 1 and d['scene'] == 0 and d['sp'] and d['nav']
-                and one and not st[0]['vid']['paused'] and st[1]['vid']['paused'] and abs(st[1]['pop'] - 1) < .01 and st[2]['chips'] == 3 and not st[2]['rp']
+                and one and not st[0]['vids'][0]['paused'] and st[1]['vids'][0]['paused'] and not st[1]['vids'][1]['paused'] and st[2]['vids'][1]['paused'] and st[0]['mchips'] == 3
+                and abs(st[2]['pop'] - 1) < .01 and st[3]['chips'] == 3 and not st[3]['rp']
                 and z['s'] == 1 and z['say'] == 1 and z['cur'] == -1 and not errs)
-        ok(good, f"/ {w}x{h} 내리는 만큼: 배율 {a['s']}→{b['s']:.2f}, 한마디 {b['say']:.2f}, 창 안 {d['room']}, 장마다 하나만 켜짐 {one}, 영상 첫 장 {'돎' if not st[0]['vid']['paused'] else '멈춤'}·다음 장 {'멈춤' if st[1]['vid']['paused'] else '돎'}, 패널 {st[1]['pop']:.2f}, 기록 조각 {st[2]['chips']}, 맨 위로 배율 {z['s']}·한마디 {z['say']} {errs[:1]}")
+        ok(good, f"/ {w}x{h} 내리는 만큼: 배율 {a['s']}→{b['s']:.2f}, 한마디 {b['say']:.2f}, 창 안 {d['room']}, 장마다 하나만 켜짐 {one}, 영상 MoveLens 장 {'돎' if not st[0]['vids'][0]['paused'] else '멈춤'}·병아리 장 {'돎' if not st[1]['vids'][1]['paused'] else '멈춤'}(MoveLens 영상 {'멈춤' if st[1]['vids'][0]['paused'] else '돎'}), MoveLens 조각 {st[0]['mchips']}, 패널 {st[2]['pop']:.2f}, 기록 조각 {st[3]['chips']}, 맨 위로 배율 {z['s']}·한마디 {z['say']} {errs[:1]}")
         # 장이 바뀌는 길목(옆으로 두 작품 사이): 두 장의 글이 같이 보이지 않고(진하게 보이는 앞판 글은 늘 하나 이하), 흐린 쪽 단추는 눌리지 않음(11-19 제3자 재평가: 300px 동안 겹쳐 보이는 단추와 눌리는 단추가 달랐음)
         XO = r"""()=>{const op=e=>{let o=1,n=e;while(n&&n.nodeType===1){o*=+getComputedStyle(n).opacity;n=n.parentElement}return o};
           const ps=[...document.querySelectorAll('.ch .plate')].map(p=>({o:op(p),links:[...p.querySelectorAll('a')]}));let wrong=0;
@@ -395,22 +399,22 @@ with sync_playwright() as p:
           return{shown:ps.filter(p=>p.o>.15).length,wrong}}"""
         xo = []
         pg.evaluate(HU, HB); pg.wait_for_timeout(200)
-        for k in range(1, 4):
+        for k in range(1, 5):
             for i in range(19):
                 x = k - 1 + .05 + i * .05; pg.evaluate("x=>window.BENCH.set(x)", x); pg.wait_for_timeout(40); r = pg.evaluate(XO)
                 if r['shown'] > 1 or r['wrong']: xo.append((round(x, 2), r))
         ok(not xo, f"/ {w}x{h} 장이 바뀌는 길목: 두 장 글이 같이 보이거나 흐린 단추가 눌리는 곳 {xo[:3] or '없음'}")
         # 장 알약을 누르면 그 장으로 부드럽게, 위 막대 '만든 것 보기'는 첫 장으로
-        pg.evaluate(HU, 1.5); pg.wait_for_timeout(300); pg.click('.chaps button[data-go="2"]'); pg.wait_for_timeout(1600); p2 = pg.evaluate(HS)
+        pg.evaluate(HU, 1.5); pg.wait_for_timeout(300); pg.click('.chaps button[data-go="3"]'); pg.wait_for_timeout(1600); p2 = pg.evaluate(HS)
         pg.evaluate(HU, 0); pg.wait_for_timeout(300); pg.click('.nav .go'); pg.wait_for_timeout(2400); p0 = pg.evaluate(HS)
-        ok(p2['cur'] == 2 and p2['chs'][2]['on'] and p0['cur'] == 0 and p0['chs'][0]['on'], f"/ {w}x{h} 장 알약 '세트노트' → 장 {p2['cur']}, 위 막대 '만든 것 보기' → 장 {p0['cur']}")
+        ok(p2['cur'] == 3 and p2['chs'][3]['on'] and p0['cur'] == 0 and p0['chs'][0]['on'], f"/ {w}x{h} 장 알약 '세트노트' → 장 {p2['cur']}, 위 막대 '만든 것 보기' → 장 {p0['cur']}")
         c.close()
     # 손가락 한 번 = 한 자리(디자인-방법 249, 사용자 11-20 「모바일에서 보면 화면이 수루룩 넘어가서 각각의 앱들이 인식이 잘 안 됨」):
     # 폰에서 첫 화면에서 손가락 한 번이면 정해진 빠르기로 가서(0.7초엔 아직 가는 중) 첫 작품 u 1.75에 서고, 한 번 더면 다음 작품(옆으로), 넷째 다음은 걸이판 맨 위, 위로 한 번이면 넷째 작품.
     # 빨리 세 번 밀어도 멈춤 자리에만 섬. 끝나면 overflow 원래대로
     # 작업대에서 옆으로 밀어도(11-24 사용자 「왼쪽오른쪽으로 스와이프하는걸로」) 작품 하나씩, 그 작품 자리에 섬: 빨리 길게 밀어도 하나, 살짝 천천히 밀면 그대로, 마지막에서 더 밀면 그대로
     HG = "()=>{const p=document.getElementById('hero');return{u:-document.querySelector('.walk').getBoundingClientRect().top/p.clientHeight,ov:document.documentElement.style.overflow,tools:document.getElementById('tools').getBoundingClientRect().top,h:window.BENCH.at()}}"
-    HSTOP = [0, HB, HB + 1, HB + 2, HB + 3]; HEND = 6.1
+    HSTOP = [0, HB, HB + 1, HB + 2, HB + 3, HB + 4]; HEND = 7.1
     at = lambda s: next((i for i, v in enumerate(HSTOP) if abs(s['u'] - v) < .01), None)
     for w, h, how in ((390, 664, 'touch'), (390, 844, 'touch')):
         c = br.new_context(viewport={'width': w, 'height': h}, is_mobile=True, has_touch=True, locale='ko-KR'); pg = c.new_page(); errs = []
@@ -421,15 +425,15 @@ with sync_playwright() as p:
             for i in range(1, n + 1): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x0 + (x1 - x0) * i / n, 'y': y + i * .3}]}); pg.wait_for_timeout(gap)
             cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(1800); return pg.evaluate(HG)
         push(1); pg.wait_for_timeout(700); m = pg.evaluate(HG); pg.wait_for_timeout(1700); a = pg.evaluate(HG)
-        h1 = hsw(w * .8, w * .3); h2 = hsw(w * .92, w * .04, 5, 12); h3 = hsw(w * .4, w * .48, 20, 40); pg.evaluate(HK, 3); pg.wait_for_timeout(300); h4 = hsw(w * .8, w * .2); h5 = hsw(w * .2, w * .8)
+        h1 = hsw(w * .8, w * .3); h2 = hsw(w * .92, w * .04, 5, 12); h3 = hsw(w * .4, w * .48, 20, 40); pg.evaluate(HK, 4); pg.wait_for_timeout(300); h4 = hsw(w * .8, w * .2); h5 = hsw(w * .2, w * .8)
         push(1); pg.wait_for_timeout(1900); b0 = pg.evaluate(HG); push(1); pg.wait_for_timeout(1900); b = pg.evaluate(HG); push(-1); pg.wait_for_timeout(1900); y = pg.evaluate(HG)
         pg.goto(BASE + '/'); pg.wait_for_timeout(1500)
         for i in range(3): push(1); pg.wait_for_timeout(110)
         pg.wait_for_timeout(2600); f = pg.evaluate(HG)
         hs = [round(x['h'], 2) for x in (h1, h2, h3, h4, h5)]
-        good = (.2 < m['u'] < 1.6 and at(a) == 1 and hs == [1, 2, 2, 3, 2] and [at(x) for x in (h1, h2, h3, h4, h5)] == [2, 3, 3, 4, 3]
-                and at(b0) == 4 and abs(b['tools']) < 2 and at(y) == 4 and (at(f) is not None or abs(f['tools']) < 2) and all(s['ov'] == '' for s in (a, b0, b, f, y)) and not errs)
-        ok(good, f"/ {w}x{h} {how} 손짓 한 번에 한 자리: 0.7초 u {m['u']:.2f}(가는 중) → 첫 작품 {a['u']:.2f}, 옆으로 밀면 작품 {hs}(밀기·빨리 길게·살짝·마지막에서 더·되돌림), 내리면 넷째 u {b0['u']:.2f} → 걸이판 {b['tools']:.0f}px, 위로 → u {y['u']:.2f}, 빨리 세 번 → u {f['u']:.2f} {errs[:1]}")
+        good = (.2 < m['u'] < 1.6 and at(a) == 1 and hs == [1, 2, 2, 4, 3] and [at(x) for x in (h1, h2, h3, h4, h5)] == [2, 3, 3, 5, 4]
+                and at(b0) == 5 and abs(b['tools']) < 2 and at(y) == 5 and (at(f) is not None or abs(f['tools']) < 2) and all(s['ov'] == '' for s in (a, b0, b, f, y)) and not errs)
+        ok(good, f"/ {w}x{h} {how} 손짓 한 번에 한 자리: 0.7초 u {m['u']:.2f}(가는 중) → 첫 작품 {a['u']:.2f}, 옆으로 밀면 작품 {hs}(밀기·빨리 길게·살짝·마지막에서 더·되돌림), 내리면 다섯째 u {b0['u']:.2f} → 걸이판 {b['tools']:.0f}px, 위로 → u {y['u']:.2f}, 빨리 세 번 → u {f['u']:.2f} {errs[:1]}")
         c.close()
     # PC 휠·트랙패드 = 작품 앞 턱(사용자 11-20 「pc에서 스크롤 스무스하게 안됨」 → 11-21 「너무 저항감이 없거든... 조금만 더 저항감이 있긴해야함」, 「처음 내릴 때는 저항감이 거의 없거든」):
     # 멈춤 자리 가까이선 휠 한 칸이 20~60px만(턱), 그 자리에서 조금 내려도 되돌려 끌지 않음(갇힘 없음). 여러 칸·트랙패드로 다가가면 그 작품 자리에 딱 섬,
@@ -475,22 +479,23 @@ with sync_playwright() as p:
     pg.evaluate(TP, -1); pg.wait_for_timeout(1800); t2 = round(pg.evaluate('window.BENCH.at()'), 2)
     pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(1800); k1 = round(pg.evaluate('window.BENCH.at()'), 2)
     pg.click('.nv.next'); pg.wait_for_timeout(1800); a1 = round(pg.evaluate('window.BENCH.at()'), 2)
+    pg.click('.nv.next'); pg.wait_for_timeout(1800); a2 = round(pg.evaluate('window.BENCH.at()'), 2)
     nx = pg.evaluate("[document.querySelector('.nv.next').disabled,document.querySelector('.nv.prev').disabled,document.querySelectorAll('.lens').length]")
-    good = (d1 == 1 and abs(u1 - HSTOP[2]) < .003 and clicked == BASE + '/' and t1 == 2 and t2 == 1 and k1 == 2 and a1 == 3
+    good = (d1 == 1 and abs(u1 - HSTOP[2]) < .003 and clicked == BASE + '/' and t1 == 2 and t2 == 1 and k1 == 2 and a1 == 3 and a2 == 4
             and nx == [True, False, 0] and not errs)
-    ok(good, f"/ PC 작업대 옆 넘기기: 끌기 → {d1}(u {u1:.3f}), 트랙패드 → {t1}·되돌림 {t2}, → 키 {k1}, 화살표 → {a1}(끝에서 꺼짐 {nx[0]}), 돋보기 {nx[2]} {errs[:1]}")
+    ok(good, f"/ PC 작업대 옆 넘기기: 끌기 → {d1}(u {u1:.3f}), 트랙패드 → {t1}·되돌림 {t2}, → 키 {k1}, 화살표 → {a1}·{a2}(끝에서 꺼짐 {nx[0]}), 돋보기 {nx[2]} {errs[:1]}")
     c.close()
     # 폰 단추(11-24 「모바일에서는 아예 안됨」): 마우스가 없으니 누르는 동안 손가락 쪽으로 끌려가며 눌리고(.94), 떼면 제자리
     c = br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale='ko-KR'); pg = c.new_page(); errs = []
-    pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(BASE + '/'); pg.wait_for_timeout(1200); pg.evaluate(HU, HB); pg.evaluate(HK, 1); pg.wait_for_timeout(900)
-    cdp = c.new_cdp_session(pg); bx = pg.evaluate("(()=>{const r=document.querySelector('#c1 .btn.solid').getBoundingClientRect();return[r.left,r.top,r.width,r.height]})()")
+    pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(BASE + '/'); pg.wait_for_timeout(1200); pg.evaluate(HU, HB); pg.evaluate(HK, 2); pg.wait_for_timeout(900)
+    cdp = c.new_cdp_session(pg); bx = pg.evaluate("(()=>{const r=document.querySelector('#c2 .btn.solid').getBoundingClientRect();return[r.left,r.top,r.width,r.height]})()")
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': bx[0] + bx[2] - 26, 'y': bx[1] + bx[3] * .5 + 9}]}); pg.wait_for_timeout(450)
-    pr = pg.evaluate("(()=>{const m=new DOMMatrix(getComputedStyle(document.querySelector('#c1 .btn.solid')).transform);return[m.e,m.f,m.a]})()")
+    pr = pg.evaluate("(()=>{const m=new DOMMatrix(getComputedStyle(document.querySelector('#c2 .btn.solid')).transform);return[m.e,m.f,m.a]})()")
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchCancel', 'touchPoints': []}); pg.wait_for_timeout(1200)
-    rl = pg.evaluate("getComputedStyle(document.querySelector('#c1 .btn.solid')).transform")
+    rl = pg.evaluate("getComputedStyle(document.querySelector('#c2 .btn.solid')).transform")
     ok(pr[0] > 3 and pr[1] > 1 and pr[2] < .97 and rl == 'none' and not errs, f"/ 폰 단추 누르기: 손가락 쪽으로 {pr[0]:.1f}·{pr[1]:.1f}px, 크기 {pr[2]:.3f}, 떼면 {rl} {errs[:1]}")
     c.close()
-    # 문 밖 가게 앞(11-20 사용자 「OPEN이라고 있는데 눌러도 안 눌림, 뭘 뜻하는지 모르겠음」): 진열창 둘에 작품 넷 중 셋이 이름표와 함께 화면 안에 보이고,
+    # 문 밖 가게 앞(11-20 사용자 「OPEN이라고 있는데 눌러도 안 눌림, 뭘 뜻하는지 모르겠음」): 진열창 둘에 작품 다섯 중 넷이 이름표와 함께 화면 안에 보이고,
     # 가운데 문은 메일 링크라 누르면 문이 열리고 말풍선이 뜸. 진열창 '세트노트'를 누르면 그 장으로
     for w, h in ((390, 844), (1440, 900), (320, 640)):
         c = br.new_context(viewport={'width': w, 'height': h}, locale='ko-KR'); pg = c.new_page(); errs = []
@@ -503,12 +508,12 @@ with sync_playwright() as p:
         o = pg.evaluate("[document.getElementById('door').classList.contains('open'),+getComputedStyle(document.getElementById('doorSay')).opacity,document.getElementById('doorSay').textContent]")
         pg.goto(BASE + '/#contact'); pg.wait_for_timeout(900); pg.evaluate("document.getElementById('contact').scrollIntoView({block:'end',behavior:'instant'})"); pg.wait_for_timeout(400)
         pg.click('.sf-set'); pg.wait_for_timeout(1800); cur = pg.evaluate(HS)['cur']
-        good = (len(f['its']) == 3 and all(i['l'] >= 0 and i['r'] <= w and i['w'] > 12 for i in f['its']) and f['door'] and f['sw'] <= w
-                and o[0] and o[1] > .9 and '메일' in o[2] and cur == 2 and not errs)
+        good = (len(f['its']) == 4 and all(i['l'] >= 0 and i['r'] <= w and i['w'] > 12 for i in f['its']) and f['door'] and f['sw'] <= w
+                and o[0] and o[1] > .9 and '메일' in o[2] and cur == 3 and not errs)
         ok(good, f"/ {w}x{h} 가게 앞: 진열창 작품 {[round(i['w']) for i in f['its']]}px 화면 안, 문 = 메일 링크 {f['door']}, 누르면 열림 {o[0]}·말풍선 {o[1]:.2f} '{o[2]}', 진열창 세트노트 → 장 {cur} {errs[:1]}")
         c.close()
     # 옛 주소 조각: #works·#games·#apps·#setnote 는 그 장, #tools·#g-play·#contact 는 그 칸
-    for frag, k in (('#works', 0), ('#games', 0), ('#apps', 1), ('#owlight', 1), ('#setnote', 2), ('#next', 3)):
+    for frag, k in (('#works', 0), ('#movelens', 0), ('#games', 1), ('#apps', 0), ('#owlight', 2), ('#setnote', 3), ('#next', 4)):
         c = br.new_context(viewport={'width': 390, 'height': 844}); pg = c.new_page(); pg.goto(BASE + '/' + frag); pg.wait_for_timeout(2400); s = pg.evaluate(HS)   # 첫 작품은 0.7초 뒤 옆 작품이 한 번 비침(0.5초) → 그 뒤에 봄
         ok(s['cur'] == k and s['chs'][k]['on'] and s['chs'][k]['op'] > .98, f'/{frag} 로 오면 장 {k} ({s["cur"]})'); c.close()
     for frag in ('#tools', '#g-play', '#contact'):
@@ -526,12 +531,12 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(BASE + '/'); pg.wait_for_timeout(800)
     pg.evaluate(HU, .6); pg.wait_for_timeout(300); r6 = pg.evaluate("[getComputedStyle(document.getElementById('scene')).transform,+getComputedStyle(document.querySelector('.flash')).opacity]")
     seen = []
-    for k in range(4): pg.evaluate(HU, HB); pg.evaluate(HK, k); pg.wait_for_timeout(300); s = pg.evaluate(HS); seen.append(s['chs'][k]['on'] and s['chs'][k]['op'] > .98)
-    ok(r6[0] == 'none' and r6[1] == 0 and all(seen) and not errs, f'/ 동작 줄이기: 확대 {r6[0]}·빛 {r6[1]}, 장 넷 보임 {seen} {errs[:1]}')
+    for k in range(5): pg.evaluate(HU, HB); pg.evaluate(HK, k); pg.wait_for_timeout(300); s = pg.evaluate(HS); seen.append(s['chs'][k]['on'] and s['chs'][k]['op'] > .98)
+    ok(r6[0] == 'none' and r6[1] == 0 and all(seen) and not errs, f'/ 동작 줄이기: 확대 {r6[0]}·빛 {r6[1]}, 장 다섯 보임 {seen} {errs[:1]}')
     c.close()
     c = br.new_context(viewport={'width': 390, 'height': 844}, java_script_enabled=False); pg = c.new_page(); pg.goto(BASE + '/'); pg.wait_for_timeout(500)
     nj = pg.evaluate("""[...document.querySelectorAll('.ch')].map(c=>{let o=1,n=c.querySelector('.plate');while(n&&n.nodeType===1){o*=+getComputedStyle(n).opacity;n=n.parentElement}return o===1&&c.getBoundingClientRect().height>200})""")
-    ok(all(nj) and len(nj) == 4 and pg.evaluate('document.documentElement.scrollWidth') <= 390, f'/ JS 꺼짐: 장 넷이 쌓여 다 보임 {nj}')
+    ok(all(nj) and len(nj) == 5 and pg.evaluate('document.documentElement.scrollWidth') <= 390, f'/ JS 꺼짐: 장 다섯이 쌓여 다 보임 {nj}')
     c.close()
 
     # 언어: 한국어 / 와 영어 /en/ 은 따로 된 페이지. 자동으로 넘기지 않고 띠로만 알림, 방침 페이지는 #en 이면 영어 칸

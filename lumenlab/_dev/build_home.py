@@ -115,7 +115,7 @@ assert '{{' not in home, '한국어 홈: 채우지 못한 자리 ' + home[home.i
 open(os.path.join(site, 'index.html'), 'w').write(home)
 js_parts = ['head.js', 'scene.js', 'room.js', 'walk.js', 'touch.js']   # touch.js = 작은 부품 손맛 다섯(2026-11-23, 디자인북마크 Motion에서 옮김)
 open(os.path.join(site, 'assets', 'home.js'), 'w').write('\n'.join(open(os.path.join(here, 'home', f)).read().rstrip('\n') + '\n' for f in js_parts))
-print(f'한국어 홈: 작품 장 4 + 도구 꼬리표 {len(tags)}개 → index.html, assets/home.js')
+print(f'한국어 홈: 작품 장 5 + 도구 꼬리표 {len(tags)}개 → index.html, assets/home.js')
 
 print(f'게임 {len(games)}개, 앱 {len(apps)}개, 웹 도구 {len(tools)}개 = ' + ' / '.join(f"{g['name']['ko']} {len(by_group[g['id']])}" for g in groups))
 

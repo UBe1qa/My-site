@@ -1,17 +1,19 @@
 (function(){
+/* 작품 순서(12-09 MoveLens를 맨 앞에): 0 MoveLens · 1 병아리 구조대 · 2 Owlight · 3 세트노트 · 4 다음 작품 */
+const ML=0,CHICK=1,OWL=2,SET=3;
 /* 내리는 만큼 움직이는 것(틀 문서 4절 수식 그대로). u = 고정 장면 칸을 몇 화면 내렸나 */
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const walk=document.getElementById('walk')||document.querySelector('.walk'),pin=document.getElementById('hero'),cv=document.getElementById('scene'),room=document.getElementById('room'),
  flash=pin.querySelector('.flash'),say=pin.querySelector('.say'),low=document.getElementById('low'),stage=document.getElementById('stage'),
  chaps=stage.querySelector('.chaps'),pills=[...chaps.querySelectorAll('button')],chs=[...stage.querySelectorAll('.ch')],objs=chs.map(c=>c.querySelector('.obj')),plates=chs.map(c=>c.querySelector('.plate')),
- nav=document.getElementById('nav'),vid=stage.querySelector('video'),pop=document.getElementById('pop'),icon=document.getElementById('owlIcon'),owlObj=chs[1].querySelector('.obj'),
- chips=[...stage.querySelectorAll('.o-set .chip')],wall=window.wallCycle(owlObj);
+ nav=document.getElementById('nav'),vids=chs.map(c=>c.querySelector('video')),pop=document.getElementById('pop'),icon=document.getElementById('owlIcon'),owlObj=chs[OWL].querySelector('.obj'),
+ chips=[...stage.querySelectorAll('.o-set .chip')],mchips=[...stage.querySelectorAll('.o-ml .chip')],wall=window.wallCycle(owlObj);
 /* 작품 넷은 옆으로 넘어간다. 11-24 사용자 「왼쪽오른쪽으로 스와이프하는걸로」(#53)에서는 작업대 한 자리에서 옆으로만 넘겼는데,
    「양옆을 보게 강제되어있지않아서 걍 스크롤 내리면 (다음 칸이) 뜸」 → 아래로 내려도 작품이 옆으로 하나씩 넘어가고 넷을 다 지나야 걸이판.
    몇 번째 작품인지(hx, 0~3 실수) = 내린 자리(u - 첫 작품 멈춤 자리). 손가락 한 번·휠 턱은 예전처럼 작품마다 멈춤 자리.
    옆으로 끌기·트랙패드 옆 밀기·← → 키·양옆 화살표·장 알약은 그 작품 멈춤 자리로 스크롤을 옮기는 것(그래서 내리기와 늘 같은 자리) */
-const X=[1.3,2.3,3.3,4.3],X0=X[0],END=5.1,N=4;
-let hp=null,hSup=false,t1=null,t2=null,loLast=0,ro=0,hraf=0,hlast=0;   // ro = 양 끝에서 더 끌 때 고무처럼 지나친 만큼(놓으면 줄어듦)
+const X=[1.3,2.3,3.3,4.3,5.3],X0=X[0],END=6.1,N=5;
+let hp=null,hSup=false,t1=null,t2=null,t0=null,loLast=0,ro=0,hraf=0,hlast=0;   // ro = 양 끝에서 더 끌 때 고무처럼 지나친 만큼(놓으면 줄어듦)
 const nvs=[...stage.querySelectorAll('.nv')];
 let W=0,H=0,cx=0,cy=0,S=5,P={x:0,y:0},ticking=false,vidReady=false,lastAct=-2;
 const cl=(v,a,b)=>Math.min(b===undefined?1:b,Math.max(a===undefined?0:a,v)),sm=t=>t*t*(3-2*t),cub=t=>t*t*t;
@@ -28,7 +30,7 @@ function update(){ticking=false;
   cv.style.visibility=u>1.12?'hidden':'';
   flash.style.opacity=reduce?0:((u<.96?cl((u-.62)/.34):1-cl((u-.96)/.2))*.4).toFixed(3);
   room.style.opacity=cl((u-.88)/.16).toFixed(3);
-  const so=1-cl(u/.28);say.style.opacity=low.style.opacity=so.toFixed(3);say.style.transform='translateY('+(-u*50).toFixed(1)+'px)';low.style.visibility=so<.02?'hidden':'';
+  const so=1-cl(u/.28);say.style.opacity=low.style.opacity=so.toFixed(3);say.style.transform='translateY('+(-u*50).toFixed(1)+'px)';low.style.visibility=say.style.visibility=so<.02?'hidden':'';
   window.__scenePaused=u>1.15;window.__roomPaused=u<.72||u>END+.95;
   // 2) 작업대 위 작품 넷: 들어오는 쪽은 아래 90px → 제자리(.93→1), 나가는 쪽은 위로 80px(1→.95). 앞 장 글이 다 빠진 뒤에 다음 장 글이 들어온다
   //    (11-19 제3자 평가: 틀 문서대로 0.44화면 겹치니 두 장의 글·단추가 300px 동안 같이 보이고 보이는 단추와 눌리는 단추가 달랐다)
@@ -50,24 +52,28 @@ function update(){ticking=false;
   if(act!==lastAct){pills.forEach((p,k)=>{if(k===act)p.setAttribute('aria-current','true');else p.removeAttribute('aria-current');});lastAct=act;}
   const co=cl((u-1.1)/.2);nvs.forEach(b=>{const dis=act<0||(b.classList.contains('prev')?act<=0:act>=N-1);b.disabled=dis;b.style.opacity=(co*(dis?.28:1)).toFixed(3);b.style.visibility=u<1.1?'hidden':'visible';});
   // Owlight: 그 작품이 가운데 오면 메뉴 막대 아이콘에서 패널이 작게 시작해 커지며 튀어나옴(0.45초 .06→1). 옆으로 다 비켜나면 다시 접힘
-  const f1=Math.abs(1-hx);if(ein>.9&&f1<.5){if(t1===null)t1=now;}else if(f1>.95||ein<.5)t1=null;
+  const f1=Math.abs(OWL-hx);if(ein>.9&&f1<.5){if(t1===null)t1=now;}else if(f1>.95||ein<.5)t1=null;
   const lo=reduce?1:t1!==null?sm(cl((now-t1-60)/450)):(f1>.95||ein<.5?0:loLast),sc2=.06+.94*lo;loLast=lo;
   pop.style.opacity=cl(lo*4).toFixed(3);pop.style.transform='translate('+(P.x*(1-lo)).toFixed(1)+'px,'+(P.y*(1-lo)).toFixed(1)+'px) scale('+sc2.toFixed(3)+')';
   // 세트노트: 가운데 오면 기록 조각 셋이 0.22초마다 하나씩
-  const f2=Math.abs(2-hx);if(ein>.9&&f2<.5){if(t2===null)t2=now;}else if(f2>.95||ein<.5)t2=null;
+  const f2=Math.abs(SET-hx);if(ein>.9&&f2<.5){if(t2===null)t2=now;}else if(f2>.95||ein<.5)t2=null;
   if(t2!==null)chips.forEach((c,i)=>c.classList.toggle('on',reduce||now-t2>120+i*220));else if(f2>.95||ein<.5)chips.forEach(c=>c.classList.remove('on'));
+  // MoveLens: 가운데 오면 조각 셋이 0.28초마다 하나씩(영상 속 16.Qb8+ 탁월·리포트·무료)
+  const f0=Math.abs(ML-hx);if(ein>.9&&f0<.5){if(t0===null)t0=now;}else if(f0>.95||ein<.5)t0=null;
+  if(t0!==null)mchips.forEach((c,i)=>c.classList.toggle('on',reduce||now-t0>260+i*280));else if(f0>.95||ein<.5)mchips.forEach(c=>c.classList.remove('on'));
   // 영상은 다가오면 받기 시작하고, 이 작품이 가운데일 때만 돈다. 바탕화면도 Owlight 가 가운데일 때만 바뀐다
-  if(vid){if(!vidReady&&u>.45){vidReady=true;vid.preload='auto';try{vid.load();}catch(e){}}
-    if(act===0&&u<END+.6&&Math.abs(hx)<.5){if(vid.paused&&!reduce)vid.play().catch(()=>{});}else if(!vid.paused)vid.pause();}
-  if(act===1&&f1<.6)wall.start();else wall.stop();
+  if(!vidReady&&u>.45){vidReady=true;vids.forEach(v=>{if(v){v.preload='auto';try{v.load();}catch(e){}}});}
+  vids.forEach((v,k)=>{if(!v)return;if(act===k&&u<END+.6&&Math.abs(k-hx)<.5){if(v.paused&&!reduce)v.play().catch(()=>{});}else if(!v.paused)v.pause();});
+  if(act===OWL&&f1<.6)wall.start();else wall.stop();
   if(pending())hKick();
 }
-function pending(){const n=performance.now();return (t1!==null&&n-t1<620)||(t2!==null&&n-t2<760);}
+function pending(){const n=performance.now();return (t1!==null&&n-t1<620)||(t2!==null&&n-t2<760)||(t0!==null&&n-t0<1000);}
 /* 패널·조각이 시간에 맞춰 뜨는 동안과, 끝에서 고무처럼 지나친 것(ro)이 돌아오는 동안만 rAF */
 function hstep(now){hraf=0;const dt=hlast?Math.min((now-hlast)/1000,1/30):1/60;hlast=now;
   if(!(hp&&hp.live)&&ro){ro*=Math.pow(.0008,dt);if(Math.abs(ro)<.002)ro=0;}   // 0.2초쯤에 거의 다 돌아옴
   update();
-  if((hp&&hp.live)||ro||pending())hraf=requestAnimationFrame(hstep);else hlast=0;}
+  // update() 안에서 hKick() 이 이미 다음 프레임을 걸었으면 또 걸지 않음(두 번 걸면 프레임마다 두 배로 불어나 끊김, 12-09 MoveLens 조각에서 드러남)
+  if((hp&&hp.live)||ro||pending()){if(!hraf)hraf=requestAnimationFrame(hstep);}else hlast=0;}
 function hKick(){if(!hraf){hlast=0;hraf=requestAnimationFrame(hstep);}}
 const curK=()=>cl(Math.round((scrollY-top0())/vhNow()-STOP[1]),0,N-1);
 function hGo(k,instant){goChap(cl(Math.round(k),0,N-1),!instant);}
@@ -216,7 +222,7 @@ function goChap(k,smooth){const to=yU(STOP[k+1]),vh=vhNow();
   wHalt();go(scrollY<to?1:-1,to);}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();goChap(+b.dataset.go,true);}));
 // 옛 홈의 주소 조각(#works·#games·#apps, 다른 페이지 머리말의 '만든 것')은 그 장으로. #tools·#g-*·#contact 는 그 칸 그대로
-const HASH={works:0,games:0,chickrescue:0,c0:0,apps:1,owlight:1,c1:1,setnote:2,c2:2,next:3,c3:3};
+const HASH={works:0,movelens:0,c0:0,apps:0,games:1,chickrescue:1,c1:1,owlight:2,c2:2,setnote:3,c3:3,next:4,c4:4};
 function fromHash(smooth){const k=HASH[location.hash.slice(1)];if(k!==undefined){goChap(k,smooth);return true;}return false;}
 addEventListener('hashchange',()=>fromHash(true));
 geo();update();hold();
