@@ -346,7 +346,7 @@ with sync_playwright() as p:
         chaps:R(document.querySelector('.chaps')),chapsOn:op(document.querySelector('.chaps')),win:G.win?{l:G.win.x,t:G.win.y,r:G.win.x+G.win.w,b:G.win.y+G.win.h}:null,top:G.top,
         h1:R(document.querySelector('.say h1')),sub:R(document.querySelector('.say p')),hint:R(document.getElementById('hint')),navb:R(document.getElementById('nav')).b,
         vids:[...document.querySelectorAll('.ch')].map(c=>(v=>v?{paused:v.paused,ready:v.readyState}:null)(c.querySelector('video'))),pop:sc(document.getElementById('pop')),popR:R(document.getElementById('pop')),
-        chips:document.querySelectorAll('.o-set .chip.on').length,mchips:document.querySelectorAll('.o-ml .chip.on').length,mchipR:[...document.querySelectorAll('.o-ml .chip')].map(R),hot:R(document.querySelector('.say .hot')),chipR:[...document.querySelectorAll('.o-set .chip')].map(R),tagR:[...document.querySelectorAll('.o-next .tag')].map(R),sp:!!window.__scenePaused,rp:!!window.__roomPaused,
+        chips:document.querySelectorAll('.o-set .chip.on').length,mchips:document.querySelectorAll('.o-ml .chip.on').length,mchipR:[...document.querySelectorAll('.o-ml .chip')].map(R),chipR:[...document.querySelectorAll('.o-set .chip')].map(R),tagR:[...document.querySelectorAll('.o-next .tag')].map(R),sp:!!window.__scenePaused,rp:!!window.__roomPaused,
         sw:document.documentElement.scrollWidth,iw:innerWidth,ih:innerHeight}}"""
     hit = lambda a, b, m=0: a and b and a['l'] < b['r'] - m and a['r'] > b['l'] + m and a['t'] < b['b'] - m and a['b'] > b['t'] + m
     inside = lambda a, iw, ih: a['l'] >= 0 and a['r'] <= iw + .5 and a['t'] >= 0 and a['b'] <= ih + .5
@@ -360,8 +360,6 @@ with sync_playwright() as p:
         if not inside(s0['hint'], w, h) or hit(s0['hint'], s0['h1']) or hit(s0['hint'], s0['sub']): bad.append('안내 알약')
         if s0['h1']['l'] < 0 or s0['h1']['r'] > w: bad.append('한마디가 화면 밖')
         # MoveLens 알림(12-09)은 짙은 바탕 카드라 뒤 건물에 걸려도 읽힘: 화면 안, 진열창(작업실 창)과 안내 알약은 가리지 않게
-        if not inside(s0['hot'], w, h) or hit(s0['hot'], s0['win']): bad.append(f"첫 화면 MoveLens 알림이 화면 밖이거나 진열창을 가림 {s0['hot']} {s0['win']}")
-        if hit(s0['hint'], s0['hot']): bad.append('안내 알약이 MoveLens 알림과 겹침')
         for k in range(5):
             pg.evaluate(HU, HB); pg.evaluate(HK, k); pg.wait_for_timeout(350 if k not in (0, 2) else 1100); s = pg.evaluate(HS); ch = s['chs'][k]
             if not (ch['on'] and ch['op'] > .98 and ch['pop'] > .98 and s['cur'] == k): bad.append(f'장 {k} 안 켜짐')

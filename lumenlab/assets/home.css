@@ -147,15 +147,6 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--n-lamp);outline-off
 .chip.mc em{color:#5eead4}
 .chip.m1{top:2%;right:auto;left:14px}.chip.m2{top:19%;right:12px}.chip.m3{top:36%;right:auto;left:22px}
 .plate .new{display:inline-block;margin-right:6px;padding:2px 8px;border-radius:99px;background:#26c2a3;color:#04221c;font-size:.86em;font-weight:700;vertical-align:1px}
-/* 첫 화면 제목 밑 알림: 누르면 MoveLens 장으로 */
-.say .hot{pointer-events:auto;display:inline-flex;align-items:center;gap:12px;margin-top:20px;padding:8px 14px 8px 8px;border-radius:18px;background:rgba(10,14,24,.62);box-shadow:inset 0 0 0 1px rgba(94,234,212,.34),0 16px 40px -12px rgba(0,0,0,.7);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;text-decoration:none;transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s}
-.say .hot:hover,.say .hot:focus-visible{transform:translateY(-2px);box-shadow:inset 0 0 0 1px rgba(94,234,212,.6),0 20px 44px -12px rgba(0,0,0,.75)}
-.hot-ic{flex:none;width:40px;height:40px;border-radius:11px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 0 22px rgba(38,194,163,.45)}
-.hot-ic img{display:block;width:100%;height:100%}
-.hot-t{display:flex;flex-direction:column;gap:2px;text-shadow:none}
-.hot-t b{font-size:14.5px;font-weight:700;letter-spacing:-.01em}
-.hot-t small{font-size:12px;color:rgba(255,255,255,.7)}
-.say .hot svg{flex:none;width:18px;height:18px;fill:none;stroke:#5eead4;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .sf-ml .sf-fig img{width:min(30cqw,64px);border-radius:22%}
 .sf-win:has(.sf-ml) .sf-game .sf-fig img{width:min(28cqw,60px)}.sf-win:has(.sf-ml) .sf-game .sf-fig img+img{margin-left:-7cqw;width:min(31cqw,66px)}
 
@@ -305,7 +296,6 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--n-lamp);outline-off
   .lap{--lw:min(660px,50vw,calc((100svh - var(--stage-top) - var(--desk) - 60px) * 1.42));transform:translateX(2%)}
   .chip.m1{top:0;left:2%}.chip.m3{top:10%;left:30%}.chip.m2{top:19%;right:0}
   .mlp{left:-15%}
-  .say .hot{margin-top:30px;padding:10px 18px 10px 10px;gap:14px}.hot-ic{width:48px;height:48px;border-radius:13px}.hot-t b{font-size:17px}.hot-t small{font-size:13.5px}
   .chip{font-size:15px;padding:12px 16px 12px 12px}.chip small{font-size:12px}
   .board{grid-template-columns:repeat(6,1fr);padding:40px 32px 34px;gap:44px 18px}
   .peg{padding:120px 0 84px}.peg .hd h2{font-size:48px}.peg .hd p{font-size:17px}
@@ -334,7 +324,6 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--n-lamp);outline-off
   .peek{width:48px;top:-22px}
   .mac .clock{font-size:min(46px,6vh)}
   .lap{--lw:min(520px,46vw,calc((100svh - var(--stage-top) - var(--desk) - 30px) * 1.42))}
-  .say .hot{margin-top:10px;padding:6px 12px 6px 6px}.hot-ic{width:32px;height:32px;border-radius:9px}.hot-t b{font-size:13px}.hot-t small{font-size:11px}
   .chip{font-size:12.5px;padding:7px 12px 7px 8px}.chip .ck{width:22px;height:22px}.chip small{font-size:10.5px}
   .cover{transform:scale(.8);transform-origin:50% 100%}
 }
@@ -379,7 +368,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--n-lamp);outline-off
 .exit.lights-off .sf-sign{color:#5d5478;text-shadow:none}
 @media (min-width:860px){.cord{left:calc(50% + 380px);transform:none}.cord .glow{left:-150px;top:-87px;width:300px;height:300px}}
 /* 폰: 움직이는 캔버스 위 흐림(backdrop-filter)은 매 장면마다 다시 계산돼 렉의 큰 원인 → 폰에선 흐림 대신 진한 바탕(11-24 「모바일에서 렉」) */
-@media (max-width:859px){.nav.solid{background:rgba(8,7,16,.9)}#hint{background:rgba(20,16,40,.84)}.langbar{background:rgba(20,16,40,.88)}.chaps button{background:rgba(36,14,6,.74)}.nv{background:rgba(36,14,6,.78)}.mac .bar{background:rgba(22,16,36,.66)}.btn.ghost{background:rgba(255,255,255,.17)}.nav.solid,#hint,.langbar,.chaps button,.nv,.mac .bar,.chip,.btn.ghost,.say .hot{-webkit-backdrop-filter:none;backdrop-filter:none}.say .hot{background:rgba(10,14,24,.86)}}
+@media (max-width:859px){.nav.solid{background:rgba(8,7,16,.9)}#hint{background:rgba(20,16,40,.84)}.langbar{background:rgba(20,16,40,.88)}.chaps button{background:rgba(36,14,6,.74)}.nv{background:rgba(36,14,6,.78)}.mac .bar{background:rgba(22,16,36,.66)}.btn.ghost{background:rgba(255,255,255,.17)}.nav.solid,#hint,.langbar,.chaps button,.nv,.mac .bar,.chip,.btn.ghost{-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-motion:reduce){.fig,.peek,.cv::after,.sf-open,.mac .wall img{animation:none}.sf-leaf,.sf-it,.sf-say,.spill{transition:none}.tg.sw{animation:none}.chip{transition:none}}
 
 /* JS 없이: 고정 장면을 풀고 칸을 차례로 쌓는다(거리 그림은 캔버스라 밤하늘 색만) */
