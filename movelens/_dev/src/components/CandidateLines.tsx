@@ -85,7 +85,18 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
     }));
   }, [liveLines, maxLines, mover]);
 
+  // Rows the list will grow to. The stored review result has fewer lines than the live search,
+  // so the missing rows are held open and the move list below does not jump when they arrive.
+  const expected = useMemo(() => {
+    try {
+      return Math.min(maxLines, new Chess(fen).moves().length);
+    } catch {
+      return 0;
+    }
+  }, [fen, maxLines]);
+
   if (rows.length === 0) return null;
+  const waiting = Math.max(0, expected - rows.length);
 
   const positionAfter = (ln: EngineLine, upTo: number): LinePreview | null => {
     try {
@@ -205,6 +216,11 @@ export const CandidateLines: React.FC<CandidateLinesProps> = ({
             </div>
           );
         })}
+        {Array.from({ length: waiting }, (_, i) => (
+          <div key={`wait-${i}`} className="cl-row is-wait" aria-hidden="true">
+            <span className="cl-wait-bar" />
+          </div>
+        ))}
       </div>
     </div>
   );

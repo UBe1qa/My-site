@@ -3181,6 +3181,21 @@ html.ph-lock .toast {
   color: var(--text-muted);
 }
 
+/* A row whose line the engine has not reached yet: holds the list's height. */
+.cl-row.is-wait {
+  cursor: default;
+  pointer-events: none;
+}
+
+.cl-wait-bar {
+  grid-area: main;
+  width: 56px;
+  height: 8px;
+  margin-left: 3px;
+  border-radius: 4px;
+  background: var(--border-subtle);
+}
+
 @media (hover: hover) {
   .cl-row:not(.is-best):hover {
     background: color-mix(in srgb, var(--cl-tone) 12%, transparent);

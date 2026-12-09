@@ -84,7 +84,8 @@ interface PhoneReviewProps {
   progress: { current: number; total: number };
   engineStatus: 'loading' | 'ready' | 'error';
   /** Live engine result for the position on the board (null when it belongs to another one). */
-  liveEval: PositionEval | null;
+  /** The one engine result shown for the current position (see pickShownEval). */
+  shownEval: PositionEval | null;
   retryState: RetryState | null;
   autoplay: boolean;
   loadingGames: boolean;
@@ -168,7 +169,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
     evaluatingVariation,
     progress,
     engineStatus,
-    liveEval,
+    shownEval,
     retryState,
     autoplay,
     linesOpen,
@@ -417,10 +418,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
     coachText = t(locale, 'variationHint');
   }
 
-  const lines =
-    liveEval?.lines && liveEval.lines.length > 0
-      ? liveEval.lines
-      : nodeEvals[currentNodeId]?.lines ?? [];
+  const lines = shownEval?.lines ?? [];
   const showLines = linesOpen && !retryState && Boolean(game);
   const progressPct =
     progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : 0;
