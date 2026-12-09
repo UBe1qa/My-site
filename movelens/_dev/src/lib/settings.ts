@@ -19,7 +19,7 @@ export function getDefaultSettings(): AppSettings {
     showPlayedArrow: true,
     autoAnalyze: true,
     soundEnabled: true,
-    soundSet: 'classic',
+    soundSet: 'studio',
     recentUsers: [],
     lastUsername: '',
   };

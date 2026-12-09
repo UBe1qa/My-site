@@ -53,6 +53,8 @@ import { useBackClose } from './lib/useBackClose';
 
 /** Portrait phones get the one-screen review; wider screens keep the two-column workspace. */
 const PHONE_QUERY = '(max-width: 540px)';
+/** Whole-game results reach the screen in batches this far apart. */
+const REVIEW_FLUSH_MS = 120;
 
 function useIsPhone(): boolean {
   const [isPhone, setIsPhone] = useState(
@@ -218,21 +220,50 @@ export const App: React.FC = () => {
     setLiveEval(null);
     setProgress({ current: 0, total: Math.max(0, targetGame.plies.length - 1) });
 
+    // Results arrive many times a second (several engines work at once). Put them on screen in
+    // small batches, so drawing does not hold the analysis back on a slow phone.
+    let evalBatch: Record<string, PositionEval> = {};
+    let analysisBatch: Record<string, MoveAnalysis> = {};
+    let progressBatch: { current: number; total: number } | null = null;
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    const flush = () => {
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      // A stopped or replaced review must not write into the game that is open now.
+      if (reviewAbortRef.current !== controller) return;
+      const evals = evalBatch;
+      const analyses = analysisBatch;
+      const prog = progressBatch;
+      evalBatch = {};
+      analysisBatch = {};
+      progressBatch = null;
+      if (Object.keys(evals).length) setNodeEvals((prev) => ({ ...prev, ...evals }));
+      if (Object.keys(analyses).length) setNodeAnalyses((prev) => ({ ...prev, ...analyses }));
+      if (prog) setProgress(prog);
+    };
+    const flushSoon = () => {
+      if (flushTimer === null) flushTimer = setTimeout(flush, REVIEW_FLUSH_MS);
+    };
+
     try {
       await engine.analyzeGame({
         plies: targetGame.plies,
         depth,
         signal: controller.signal,
         onPositionEval: (ply, posEval) => {
-          const id = mainlineIdForPly(ply);
-          setNodeEvals((prev) => ({ ...prev, [id]: posEval }));
+          evalBatch[mainlineIdForPly(ply)] = posEval;
+          flushSoon();
         },
         onMoveAnalyzed: (analysis) => {
           const id = mainlineIdForPly(analysis.ply);
-          setNodeAnalyses((prev) => ({ ...prev, [id]: { ...analysis, nodeId: id } }));
+          analysisBatch[id] = { ...analysis, nodeId: id };
+          flushSoon();
         },
         onProgress: (current, total) => {
-          setProgress({ current, total });
+          progressBatch = { current, total };
+          flushSoon();
         },
       });
     } catch (err) {
@@ -240,6 +271,7 @@ export const App: React.FC = () => {
         setEngineStatus('error');
       }
     } finally {
+      flush();
       if (reviewAbortRef.current === controller) {
         reviewAbortRef.current = null;
         setAnalyzing(false);

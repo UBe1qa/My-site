@@ -7,10 +7,10 @@ export type ChessSoundKind =
   | 'correct'
   | 'wrong';
 
-/** 'classic' is synthesized in the browser; the others are recorded files under sounds/<set>/. */
-export type SoundSetId = 'classic' | 'wood' | 'heavy' | 'bench' | 'click';
+/** 'studio' is recorded files under sounds/studio/ (the default); 'classic' is synthesized in the browser. */
+export type SoundSetId = 'studio' | 'classic';
 
-export const SOUND_SETS: readonly SoundSetId[] = ['classic', 'wood', 'heavy', 'bench', 'click'];
+export const SOUND_SETS: readonly SoundSetId[] = ['studio', 'classic'];
 export const SOUND_KINDS: readonly ChessSoundKind[] = [
   'move',
   'capture',
@@ -21,16 +21,11 @@ export const SOUND_KINDS: readonly ChessSoundKind[] = [
   'wrong',
 ];
 
-/** The sounds heard most have three takes, played in turn so a run of moves does not sound stamped. */
-const TAKES: Partial<Record<ChessSoundKind, number>> = { move: 3, capture: 3 };
 const FILE_GAIN = 0.8;
 
-export function soundFiles(set: SoundSetId, kind: ChessSoundKind): string[] {
-  if (set === 'classic') return [];
-  const n = TAKES[kind] ?? 1;
-  return n > 1
-    ? Array.from({ length: n }, (_, i) => `sounds/${set}/${kind}-${i + 1}.wav`)
-    : [`sounds/${set}/${kind}.wav`];
+/** The recorded file for a sound, or null for the synthesized set. */
+export function soundFile(set: SoundSetId, kind: ChessSoundKind): string | null {
+  return set === 'classic' ? null : `sounds/${set}/${kind}.wav`;
 }
 
 let audioCtx: AudioContext | null = null;
@@ -101,7 +96,6 @@ function playSynth(ctx: AudioContext, kind: ChessSoundKind) {
 // A file that could not be fetched or decoded resolves to null and the synthesized sound plays instead.
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
 const ready = new Map<string, AudioBuffer | null>();
-const turn = new Map<string, number>();
 
 function loadFile(ctx: AudioContext, path: string): Promise<AudioBuffer | null> {
   let p = buffers.get(path);
@@ -125,7 +119,10 @@ export function preloadSoundSet(set: SoundSetId): void {
   try {
     const ctx = getCtx();
     if (!ctx) return;
-    for (const kind of SOUND_KINDS) for (const path of soundFiles(set, kind)) void loadFile(ctx, path);
+    for (const kind of SOUND_KINDS) {
+      const path = soundFile(set, kind);
+      if (path) void loadFile(ctx, path);
+    }
   } catch {
     // ignore Web Audio restriction errors
   }
@@ -145,23 +142,19 @@ function playBuffer(ctx: AudioContext, buf: AudioBuffer) {
 const LATE_LIMIT_SEC = 0.25;
 
 /**
- * Play one chess sound: a recorded take from the chosen set, or the synthesized one for 'classic'
+ * Play one chess sound: the recorded file of the chosen set, or the synthesized one for 'classic'
  * and whenever a file is missing.
  */
-export function playChessSound(kind: ChessSoundKind, enabled: boolean, set: SoundSetId = 'classic'): void {
+export function playChessSound(kind: ChessSoundKind, enabled: boolean, set: SoundSetId = 'studio'): void {
   if (!enabled) return;
   try {
     const ctx = getCtx();
     if (!ctx) return;
-    const files = soundFiles(set, kind);
-    if (!files.length) {
+    const path = soundFile(set, kind);
+    if (!path) {
       playSynth(ctx, kind);
       return;
     }
-    const key = `${set}/${kind}`;
-    const i = ((turn.get(key) ?? -1) + 1) % files.length;
-    turn.set(key, i);
-    const path = files[i];
     if (ready.has(path)) {
       const buf = ready.get(path);
       if (buf) playBuffer(ctx, buf);

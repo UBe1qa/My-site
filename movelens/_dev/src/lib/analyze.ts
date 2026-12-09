@@ -26,6 +26,14 @@ export const VERIFY_EXTRA_DEPTH = 2;
 export const RECHECK_MIN_LOSS = 6.5;
 /** Extra depth for that second look (0 = off). */
 export const RECHECK_EXTRA_DEPTH = 2;
+/**
+ * Both checks are for shallow analyses only. Against depth 18 on the same 8 games (660 moves), at
+ * depth 12 they take the moves put on the wrong side of "mistake" from 7 to 4 for about a sixth
+ * more time. At depth 14 they change nothing measurable (6 with or without), while a search two
+ * plies deeper costs over three times a normal one there and doubled the time of a game full of
+ * mistakes (44 s against 22 s in the browser).
+ */
+export const CHECK_BELOW_DEPTH = 14;
 /*
  * Measured 2026-12-03 on 8 games (660 moves) against the same method at depth 18
  * (`tools/replay.ts`): at depth 10 the plain forward method put 4 moves two steps off (a winning
@@ -39,6 +47,7 @@ export interface AnalysisTuning {
   verifyExtraDepth?: number;
   recheckMinLoss?: number;
   recheckExtraDepth?: number;
+  checkBelowDepth?: number;
 }
 
 const START_BOARD = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w';
@@ -173,6 +182,21 @@ function terminalEval(depth: number, score: EngineScore): PositionEval {
  * settled (a few plies behind the engine, see LOOKAHEAD_PLIES). Corrected position scores are
  * reported again through `onPositionEval`.
  */
+/** The starting position gets a lighter search so the first result shows up fast. */
+const firstPassDepth = (j: number, depth: number): number => (j === 0 ? Math.min(depth, 10) : depth);
+/** Two lines, so an "only move" (big gap to the second best) can be told from an ordinary best move. */
+const FIRST_PASS_LINES = 2;
+
+/** The searches the main pass will ask for, in order, so several engines can start on them ahead of it. */
+export function plannedSearches(
+  plies: PlyNode[],
+  depth: number
+): Array<{ fen: string; depth: number; multiPv: number }> {
+  return plies.flatMap((node, j) =>
+    node.isCheckmate || node.isDraw ? [] : [{ fen: node.fen, depth: firstPassDepth(j, depth), multiPv: FIRST_PASS_LINES }]
+  );
+}
+
 export async function analyzePlies(options: {
   plies: PlyNode[];
   depth: number;
@@ -192,6 +216,7 @@ export async function analyzePlies(options: {
   const verifyExtraDepth = options.tuning?.verifyExtraDepth ?? VERIFY_EXTRA_DEPTH;
   const recheckMinLoss = options.tuning?.recheckMinLoss ?? RECHECK_MIN_LOSS;
   const recheckExtraDepth = options.tuning?.recheckExtraDepth ?? RECHECK_EXTRA_DEPTH;
+  const checks = depth < (options.tuning?.checkBelowDepth ?? CHECK_BELOW_DEPTH);
   const rechecked: boolean[] = [];
   const n = plies.length;
   const total = Math.max(0, n - 1);
@@ -263,7 +288,7 @@ export async function analyzePlies(options: {
    * When the played move looks clearly worse than it, search that choice on its own first.
    */
   const verify = async (k: number) => {
-    if (k < 0 || k + 1 >= n || !cur[k + 1]) return;
+    if (!checks || k < 0 || k + 1 >= n || !cur[k + 1]) return;
     const played = plies[k + 1].uci;
     if (!played) return;
     const mover = moverAt(k);
@@ -331,9 +356,7 @@ export async function analyzePlies(options: {
     } else if (node.isDraw) {
       ev = terminalEval(depth, { cp: 0, mate: null });
     } else {
-      // The starting position gets a lighter search so the first result shows up fast.
-      // Two lines, so an "only move" (big gap to the second best) can be told from an ordinary best move.
-      ev = await evaluate(node.fen, j === 0 ? Math.min(depth, 10) : depth, 2);
+      ev = await evaluate(node.fen, firstPassDepth(j, depth), FIRST_PASS_LINES);
     }
     raw[j] = ev;
     setPosition(j, ev);
