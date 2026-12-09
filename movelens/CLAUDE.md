@@ -1,7 +1,7 @@
 # MoveLens (movelens)
 
 브라우저에서 Stockfish 19 WASM으로 Chess.com 경기와 PGN 기보를 무료 복기하는 웹앱(PC·안드로이드 PWA).
-- 주소: https://movelens.mysitebox.workers.dev/ (Worker `movelens`, Actions 자동 배포 `.deploy-actions`).
+- 주소: https://movelens.lumenlab.page/ (Worker `movelens`, Actions 자동 배포 `.deploy-actions`). 예전 주소 movelens.mysitebox.workers.dev 는 `worker.js`가 같은 페이지로 301 넘긴다(공유 링크의 `?user=&game=`·`#pgn=` 유지). 설정 창 아래에 lumenlab.page로 가는 줄이 있다.
 - 설계·결정·남은 일: My-site-private `context/knowledge/4-내-사이트/movelens-사이트-구조.md`.
 
 ## 폴더
