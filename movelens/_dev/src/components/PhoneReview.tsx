@@ -376,7 +376,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
         <span className="tabular">
           {currentNode.color === 'w' ? `${currentNode.moveNumber}. ` : `${currentNode.moveNumber}... `}
         </span>
-        <SanText san={currentNode.san} />
+        <SanText san={currentNode.san} color={currentNode.color} />
       </>
     ) : (
       t(locale, 'startPosition')
@@ -667,7 +667,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
         <span className={`side-dot ${p.isWhite ? 'is-white' : 'is-black'}`} />
         <span className="ph-pl-name truncate">{p.name}</span>
         {p.rating ? <span className="ph-pl-rating tabular">({p.rating})</span> : null}
-        <CapturedStrip pieces={p.capturedPieces} advantage={p.advantage} />
+        <CapturedStrip pieces={p.capturedPieces} advantage={p.advantage} color={p.isWhite ? 'b' : 'w'} />
       </div>
       {p.clock && <span className="ph-pl-clock tabular">{p.clock}</span>}
     </div>
@@ -1103,7 +1103,7 @@ const StripChip: React.FC<StripChipProps> = React.memo(
       onClick={() => onSelectNode(node.id)}
     >
       {node.color === 'w' && <span className="ph-chip-num tabular">{node.moveNumber}.</span>}
-      <SanText san={node.san} />
+      <SanText san={node.san} color={node.color} />
       {cls && STRIP_BADGES.has(cls) && <MoveBadge cls={cls} size={14} />}
     </button>
   )
