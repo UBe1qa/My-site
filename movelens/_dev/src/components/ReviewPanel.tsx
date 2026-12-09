@@ -67,6 +67,8 @@ interface ReviewPanelProps {
   multiPv: number;
   engineStatus: 'loading' | 'ready' | 'error';
   liveEval: PositionEval | null;
+  /** The one engine result shown for the current position (see pickShownEval). */
+  shownEval: PositionEval | null;
   retryState: RetryState | null;
   autoplay: boolean;
   soundEnabled: boolean;
@@ -109,6 +111,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   multiPv,
   engineStatus,
   liveEval,
+  shownEval,
   retryState,
   autoplay,
   soundEnabled,
@@ -191,16 +194,11 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   const parentNode = currentNode.parentId ? tree.nodes[currentNode.parentId] : null;
   const isVariation = !currentNode.isMainline;
   const currentAnalysis = currentNode.ply > 0 ? nodeAnalyses[currentNode.id] : undefined;
-  const currentEval = nodeEvals[currentNode.id] ?? liveEval;
+  // Score and candidate lines come from the same result, so the position's score is always the
+  // score of its best candidate.
+  const currentEval = shownEval;
   const gameResult = gameResultAt(tree, currentNode, game);
-  // Stored lines show at once; the live search replaces them as it goes deeper.
-  const storedEval = nodeEvals[currentNode.id];
-  const liveHasLines = Boolean(liveEval?.lines && liveEval.lines.length > 0);
-  const candidateLines = gameResult
-    ? []
-    : liveHasLines
-    ? liveEval!.lines!
-    : storedEval?.lines ?? [];
+  const candidateLines = gameResult ? [] : shownEval?.lines ?? [];
   const nextMainline = currentNode.isMainline
     ? currentNode.children.map((id) => tree.nodes[id]).find((n) => n?.isMainline)
     : undefined;

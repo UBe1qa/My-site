@@ -25,7 +25,7 @@ import {
   fetchUserArchives,
 } from './lib/chesscom';
 import { parsePgnToGame, SAMPLE_OPERA_PGN } from './lib/pgn';
-import { classifyMove, computeGameSummary } from './lib/eval';
+import { classifyMove, computeGameSummary, pickShownEval } from './lib/eval';
 import {
   addLineToTree,
   addOrGetChildMove,
@@ -111,6 +111,8 @@ export const App: React.FC = () => {
   const nodeAnalysesRef = useRef(nodeAnalyses);
   nodeAnalysesRef.current = nodeAnalyses;
   const [liveEval, setLiveEval] = useState<PositionEval | null>(null);
+  // The live search of the viewed position has run to its end (time limit reached).
+  const [liveDone, setLiveDone] = useState(false);
 
   // Interactive coaching & playback state
   const [retryState, setRetryState] = useState<RetryState | null>(null);
@@ -641,12 +643,14 @@ export const App: React.FC = () => {
           signal: ctrl.signal,
           onUpdate: (ev) => {
             liveFenRef.current = activeFen;
+            setLiveDone(false);
             setLiveEval(ev);
           },
         })
         .then((finalEv) => {
           if (!ctrl.signal.aborted) {
             liveFenRef.current = activeFen;
+            setLiveDone(true);
             setLiveEval(finalEv);
             setNodeEvals((prev) => (prev[currentNodeId] ? prev : { ...prev, [currentNodeId]: finalEv }));
           }
@@ -1147,10 +1151,14 @@ export const App: React.FC = () => {
     return computeGameSummary(game.plies, byPly);
   }, [game, nodeAnalyses, tree]);
 
+  // The one engine result shown for this position: bar, arrow and candidate lines all read it.
+  const liveHere = liveFenRef.current === activeFen ? liveEval : null;
+  const shownEval = pickShownEval(nodeEvals[currentNodeId], liveHere, liveDone);
+
   const activeScore = useMemo(() => {
     if (retryState?.status === 'prompt') return nodeEvals[currentNodeId]?.score ?? null;
-    return nodeEvals[currentNodeId]?.score ?? liveEval?.score ?? null;
-  }, [currentNodeId, liveEval, nodeEvals, retryState?.status]);
+    return shownEval?.score ?? null;
+  }, [currentNodeId, nodeEvals, retryState?.status, shownEval]);
 
   const boardArrows: BoardArrow[] = useMemo(() => {
     if (!settings.showBestArrow || (retryState && retryState.status !== 'correct')) return [];
@@ -1158,8 +1166,7 @@ export const App: React.FC = () => {
     if (isPhone) {
       if (phoneLinesOpen) {
         // Candidate lines are open: point at the engine's first choice in this position.
-        const live = liveFenRef.current === activeFen ? liveEval : null;
-        const bm = (live ?? nodeEvals[currentNodeId])?.bestMove;
+        const bm = shownEval?.bestMove;
         if (bm && bm.length >= 4) {
           list.push({ from: bm.slice(0, 2), to: bm.slice(2, 4), color: '#38BDF8', opacity: 0.85 });
         }
@@ -1178,8 +1185,7 @@ export const App: React.FC = () => {
       }
       return list;
     }
-    const evalHere = nodeEvals[currentNodeId] ?? liveEval;
-    const bm = evalHere?.bestMove;
+    const bm = shownEval?.bestMove;
     if (bm && bm.length >= 4) {
       const isBadMove =
         nodeAnalyses[currentNodeId]?.classification === 'blunder' ||
@@ -1194,15 +1200,13 @@ export const App: React.FC = () => {
     }
     return list;
   }, [
-    activeFen,
     currentNodeId,
     isPhone,
-    liveEval,
     nodeAnalyses,
-    nodeEvals,
     phoneLinesOpen,
     retryState,
     settings.showBestArrow,
+    shownEval,
   ]);
 
   const moveBadge = useMemo(() => {
@@ -1344,15 +1348,10 @@ export const App: React.FC = () => {
   );
 
   if (isPhone) {
-    const liveHere = liveFenRef.current === activeFen ? liveEval : null;
     const storedScore = nodeEvals[currentNodeId]?.score ?? null;
-    // With the engine lines open the chip follows the live search, so it agrees with the lines.
+    // The chip reads the same result as the engine lines, so the two always agree.
     const phoneScore =
-      retryState && retryState.status !== 'correct'
-        ? storedScore
-        : phoneLinesOpen && liveHere
-        ? liveHere.score
-        : storedScore ?? liveHere?.score ?? null;
+      retryState && retryState.status !== 'correct' ? storedScore : shownEval?.score ?? null;
     const canNext =
       Boolean(tree) &&
       (Boolean(retryState) ||
@@ -1379,7 +1378,7 @@ export const App: React.FC = () => {
           evaluatingVariation={evaluatingVariation}
           progress={progress}
           engineStatus={engineStatus}
-          liveEval={liveHere}
+          shownEval={shownEval}
           retryState={retryState}
           autoplay={autoplay}
           loadingGames={loadingGames}
@@ -1588,7 +1587,8 @@ export const App: React.FC = () => {
             analysisDepth={settings.analysisDepth}
             multiPv={settings.multiPv}
             engineStatus={engineStatus}
-            liveEval={liveEval}
+            liveEval={liveHere}
+            shownEval={shownEval}
             retryState={retryState}
             autoplay={autoplay}
             soundEnabled={settings.soundEnabled}
