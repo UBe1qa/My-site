@@ -51,12 +51,17 @@ HEADERS_BLOCK = """# AI 안내서(llms.txt)·robots.txt 는 한국어가 섞여 
 LANG_HEAD = {'en': 'Pages in English', 'ko': '한국어 페이지 (Korean)', 'ja': '日本語ページ (Japanese)'}
 
 
+# 페이지가 하나뿐인 앱(sitemap.xml·robots.txt 를 그 폴더가 따로 안 둠)은 뺀다. 루트 llms.txt 에는 catalog 의 만든 것으로 들어간다.
+# movelens: 12-09 movelens.lumenlab.page 로 옮기며 여기에 잡혔는데, 그 폴더는 MoveLens 스레드가 고치는 중이라 손대지 않음.
+NO_SITEMAP = {'movelens'}
+
+
 def sites():
     """(폴더, 주소) — wrangler.jsonc 에 lumenlab.page 패턴이 있는 폴더."""
     out = []
     for d in sorted(os.listdir(REPO)):
         w = os.path.join(REPO, d, 'wrangler.jsonc')
-        if not os.path.isfile(w):
+        if not os.path.isfile(w) or d in NO_SITEMAP:
             continue
         hosts = [h for h in re.findall(r'"pattern"\s*:\s*"([^"]+)"', open(w, encoding='utf-8').read())
                  if (h == ROOT_HOST or h.endswith('.' + ROOT_HOST)) and not h.startswith('www.')]

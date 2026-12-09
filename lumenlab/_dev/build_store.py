@@ -158,7 +158,7 @@ def page_path(id_, lang):
 def check_anchor(href):
     """다른 사이트(게임·앱) 카드 주소가 이 저장소의 실제 파일·칸을 가리키는지."""
     u = urlparse(href); d = {'chick-rescue.lumenlab.page': 'chick-rescue', 'castle-up.lumenlab.page': 'castle-up',
-                             'owlight.lumenlab.page': 'owlight', 'setnote.lumenlab.page': 'setnote'}[u.netloc]
+                             'owlight.lumenlab.page': 'owlight', 'setnote.lumenlab.page': 'setnote', 'movelens.lumenlab.page': 'movelens'}[u.netloc]
     f = os.path.join(mono, d, u.path.strip('/'), 'index.html')
     assert os.path.isfile(f), f'카드 페이지가 없음 {href}'
     if u.fragment: assert f'id="{u.fragment}"' in open(f).read(), f'카드 칸이 없음 {href}'

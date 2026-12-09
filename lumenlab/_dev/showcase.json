@@ -1858,6 +1858,161 @@
   }
  },
  "apps": {
+  "movelens": {
+   "color": "#26c2a3",
+   "what": {
+    "ko": "무료 체스 복기, Stockfish 19로",
+    "en": "Free chess game review with Stockfish 19"
+   },
+   "open": {
+    "href": {
+     "ko": "https://movelens.lumenlab.page/",
+     "en": "https://movelens.lumenlab.page/"
+    },
+    "t": {
+     "ko": "열기",
+     "en": "Open"
+    }
+   },
+   "facts": [
+    {
+     "v": {
+      "ko": "무료",
+      "en": "Free"
+     },
+     "l": {
+      "ko": "가입 없이 브라우저에서",
+      "en": "no sign‑up, in your browser"
+     }
+    },
+    {
+     "v": {
+      "ko": "Stockfish 19",
+      "en": "Stockfish 19"
+     },
+     "l": {
+      "ko": "엔진이 이 기기에서 돌아요",
+      "en": "the engine runs on your device"
+     }
+    },
+    {
+     "v": {
+      "ko": "Chess.com",
+      "en": "Chess.com"
+     },
+     "l": {
+      "ko": "닉네임으로 경기 불러오기",
+      "en": "load games by username"
+     }
+    }
+   ],
+   "shots": {
+    "w": 1200,
+    "h": 750,
+    "items": [
+     {
+      "src": {
+       "ko": "/img/movelens/s-ko-review.webp",
+       "en": "/img/movelens/s-en-review.webp"
+      },
+      "alt": {
+       "ko": "복기 화면: 1858년 오페라 게임의 16.Qb8+ 가 '탁월' 표시를 받고, 추천 수와 기보가 옆에 있어요",
+       "en": "Review: 16.Qb8+ in the 1858 Opera Game is marked Brilliant, with engine lines and the move list beside it"
+      }
+     },
+     {
+      "src": {
+       "ko": "/img/movelens/s-ko-mistake.webp",
+       "en": "/img/movelens/s-en-mistake.webp"
+      },
+      "alt": {
+       "ko": "아쉬운 수: 9...b5 에서 코치 말이 대신 Qc7 을 권하고, 추천 수 세 줄이 점수와 함께 나와요",
+       "en": "A weaker move: at 9...b5 the coach suggests Qc7 instead, with three engine lines and their scores"
+      }
+     },
+     {
+      "src": {
+       "ko": "/img/movelens/s-ko-report.webp",
+       "en": "/img/movelens/s-en-report.webp"
+      },
+      "alt": {
+       "ko": "리포트 화면: 두 사람의 정확도, 이 경기 수준, 경기 흐름 그래프, 탁월·최선수·실수 같은 수 분류 개수",
+       "en": "Report: both players' accuracy, estimated level, a game-flow graph and counts of Brilliant, Best, Mistake and other move types"
+      }
+     }
+    ],
+    "cap": {
+     "ko": "실제 앱 화면이에요. 앱에 들어 있는 샘플 경기(오페라 게임, 1858)를 분석해서 찍었어요.",
+     "en": "Real app screens, taken after analysing the built-in sample game (the Opera Game, 1858)."
+    }
+   },
+   "more": [
+    {
+     "g": "play",
+     "href": {
+      "ko": "https://movelens.lumenlab.page/",
+      "en": "https://movelens.lumenlab.page/"
+     },
+     "t": {
+      "ko": "한 수씩 복기",
+      "en": "Move-by-move review"
+     },
+     "d": {
+      "ko": "수마다 탁월·최선수·실수 표시와 한 줄 설명",
+      "en": "Brilliant, Best, Mistake marks with a short note"
+     }
+    },
+    {
+     "g": "stats",
+     "href": {
+      "ko": "https://movelens.lumenlab.page/",
+      "en": "https://movelens.lumenlab.page/"
+     },
+     "t": {
+      "ko": "경기 리포트",
+      "en": "Game report"
+     },
+     "d": {
+      "ko": "정확도, 이 경기 수준, 경기 흐름 그래프",
+      "en": "Accuracy, estimated level, game-flow graph"
+     }
+    },
+    {
+     "g": "swap",
+     "href": {
+      "ko": "https://movelens.lumenlab.page/",
+      "en": "https://movelens.lumenlab.page/"
+     },
+     "t": {
+      "ko": "만약 이렇게 뒀다면",
+      "en": "What if"
+     },
+     "d": {
+      "ko": "보드에서 다른 수를 두면 엔진이 바로 평가",
+      "en": "Try another move on the board and the engine rates it"
+     }
+    },
+    {
+     "g": "list",
+     "href": {
+      "ko": "https://movelens.lumenlab.page/",
+      "en": "https://movelens.lumenlab.page/"
+     },
+     "t": {
+      "ko": "경기 불러오기",
+      "en": "Load your games"
+     },
+     "d": {
+      "ko": "Chess.com 닉네임이나 PGN 붙여넣기",
+      "en": "Chess.com username or paste a PGN"
+     }
+    }
+   ],
+   "note": {
+    "ko": "분석은 이 기기 브라우저 안에서 Stockfish 19가 해요. 위 화면은 앱의 샘플 경기를 분석해서 찍은 거예요.",
+    "en": "Analysis runs in your browser with Stockfish 19 on this device. The screens above are the app analysing its sample game."
+   }
+  },
   "owlight": {
    "color": "#33337a",
    "what": {

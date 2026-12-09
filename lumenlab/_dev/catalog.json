@@ -55,6 +55,20 @@
   ],
   "apps": [
     {
+      "id": "movelens",
+      "icon": "/img/movelens.webp",
+      "name": {"ko": "MoveLens", "en": "MoveLens"},
+      "find": {"ko": "체스 복기 기보 분석 스톡피시 엔진 정확도 체스닷컴", "en": "chess game review analysis stockfish engine accuracy chess.com pgn"},
+      "sub": "MoveLens",
+      "kind": {"ko": "브라우저로 여는 체스 복기 <span aria-hidden=\"true\">·</span> <span class=\"nw\">무료</span>", "en": "Chess game review in your browser <span aria-hidden=\"true\">·</span> <span class=\"nw\">free</span>"},
+      "line": {"ko": "Chess.com 경기나 기보를 불러오면 Stockfish 19가 한 수씩 짚어 주고, 정확도와 잘한 수·아쉬운 수를 리포트로 보여 줘요.", "en": "Load a Chess.com game or a PGN and Stockfish 19 walks you through it move by move, with accuracy and the best and worst moves in a report."},
+      "status": {"ko": "지금 쓸 수 있어요", "en": "Available now"},
+      "url": "https://movelens.lumenlab.page/",
+      "links": [
+        {"href": "https://movelens.lumenlab.page/", "go": true, "ko": "MoveLens 열기", "en": "Open MoveLens"}
+      ]
+    },
+    {
       "id": "owlight",
       "icon": "/img/owlight.webp",
       "name": {"ko": "Owlight", "en": "Owlight"},
