@@ -270,7 +270,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
               <ExternalLink size={13} />
             </a>
           )}
-          {analyzing ? (
+          {game.plies.length <= 1 ? null : analyzing ? (
             <button type="button" className="btn btn-danger-sm" onClick={onStopAnalyze}>
               <Square size={11} />
               <span>{t(locale, 'stopReview')}</span>

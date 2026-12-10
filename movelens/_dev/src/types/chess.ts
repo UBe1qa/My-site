@@ -120,7 +120,7 @@ export interface GameSummary {
 
 export interface ParsedGame {
   id: string;
-  source: 'chesscom' | 'pgn' | 'sample';
+  source: 'chesscom' | 'pgn' | 'sample' | 'position';
   url?: string;
   pgn: string;
   white: string;

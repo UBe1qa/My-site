@@ -8,6 +8,7 @@ import {
   BarChart3,
   FolderOpen,
   X,
+  Camera,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -49,6 +50,9 @@ import { GameSidebar } from './components/GameSidebar';
 import { ReviewPanel, type RetryState } from './components/ReviewPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { PhoneReview } from './components/PhoneReview';
+import { PositionSetup, type SetupRequest } from './components/PositionSetup';
+import { positionToGame } from './lib/position';
+import { warmUpScanner } from './lib/scan';
 import { useBackClose } from './lib/useBackClose';
 
 /** Portrait phones get the one-screen review; wider screens keep the two-column workspace. */
@@ -131,6 +135,9 @@ export const App: React.FC = () => {
   const [phoneCloseTick, setPhoneCloseTick] = useState(0);
   const [linePreview, setLinePreview] = useState<LinePreview | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  /** The picture-reader / position editor window; null when closed. */
+  const [setupRequest, setSetupRequest] = useState<SetupRequest | null>(null);
+  const [dropActive, setDropActive] = useState(false);
 
   // Refs
   const engineRef = useRef<StockfishEngine | null>(null);
@@ -449,6 +456,132 @@ export const App: React.FC = () => {
     },
     [locale, openParsedGame]
   );
+
+  const drawerOpenRef = useRef(false);
+  drawerOpenRef.current = drawerOpen;
+
+  // On phones the games drawer owns a history entry, and closing it steps the history back. That
+  // step arrives a moment later; if the editor were already open it would read it as "back" and
+  // close at once. So when the drawer is open, close it first and open the editor after the step.
+  const showSetup = useCallback((req: SetupRequest) => {
+    if (!drawerOpenRef.current) {
+      setSetupRequest(req);
+      return;
+    }
+    setDrawerOpen(false);
+    if (!window.matchMedia(PHONE_QUERY).matches) {
+      setSetupRequest(req);
+      return;
+    }
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('popstate', go);
+      setSetupRequest(req);
+    };
+    window.addEventListener('popstate', go);
+    window.setTimeout(go, 400);
+  }, []);
+
+  const openImageSetup = useCallback(
+    (blob: Blob) => showSetup({ kind: 'image', blob, key: Date.now() }),
+    [showSetup]
+  );
+
+  const openManualSetup = useCallback(
+    (fen?: string) =>
+      showSetup({
+        kind: 'manual',
+        fen: fen ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        key: Date.now(),
+      }),
+    [showSetup]
+  );
+
+  const handleAnalyzePosition = useCallback(
+    (fen: string) => {
+      try {
+        const parsed = positionToGame(fen, {
+          white: t(locale, 'white'),
+          black: t(locale, 'black'),
+        });
+        setSetupRequest(null);
+        openParsedGame(parsed, undefined, false);
+      } catch {
+        showToast(t(locale, 'pgnInvalid'));
+      }
+    },
+    [locale, openParsedGame, showToast]
+  );
+
+  // A picture pasted (Ctrl+V) or dropped anywhere on the page goes straight to the board reader.
+  useEffect(() => {
+    const firstImage = (files: FileList | DataTransferItemList | undefined | null): File | null => {
+      if (!files) return null;
+      for (let i = 0; i < files.length; i++) {
+        const item = files[i] as File | DataTransferItem;
+        if ('getAsFile' in item) {
+          if (item.kind === 'file' && item.type.startsWith('image/')) return item.getAsFile();
+        } else if (item.type.startsWith('image/')) {
+          return item;
+        }
+      }
+      return null;
+    };
+    const hasImageDrag = (e: DragEvent) =>
+      Array.from(e.dataTransfer?.items ?? []).some(
+        (it) => it.kind === 'file' && it.type.startsWith('image/')
+      );
+
+    const onPaste = (e: ClipboardEvent) => {
+      const file = firstImage(e.clipboardData?.items);
+      if (!file) return;
+      e.preventDefault();
+      openImageSetup(file);
+    };
+    let dragDepth = 0;
+    const onDragEnter = (e: DragEvent) => {
+      if (!hasImageDrag(e)) return;
+      dragDepth++;
+      setDropActive(true);
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (!hasImageDrag(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    };
+    const onDragLeave = () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) setDropActive(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      dragDepth = 0;
+      setDropActive(false);
+      const file = firstImage(e.dataTransfer?.files);
+      if (!file) return;
+      e.preventDefault();
+      openImageSetup(file);
+    };
+    const onPicked = (e: Event) => {
+      const file = (e as CustomEvent<File>).detail;
+      if (file) openImageSetup(file);
+    };
+    window.addEventListener('paste', onPaste);
+    window.addEventListener('dragenter', onDragEnter);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    window.addEventListener('movelens:image', onPicked);
+    return () => {
+      window.removeEventListener('paste', onPaste);
+      window.removeEventListener('dragenter', onDragEnter);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+      window.removeEventListener('movelens:image', onPicked);
+    };
+  }, [openImageSetup]);
 
   // Initial bootstrap
   const bootedRef = useRef(false);
@@ -1299,6 +1432,8 @@ export const App: React.FC = () => {
     onSelectChessComGame: (g: ChessComGameItem) => selectChessComGame(g),
     onLoadPgn: handleLoadPgn,
     onLoadSample: loadSampleGame,
+    onPickImage: openImageSetup,
+    onManualSetup: () => openManualSetup(activeFen),
   };
 
   const gamesDrawer = drawerOpen && (
@@ -1330,6 +1465,20 @@ export const App: React.FC = () => {
   const overlays = (
     <>
       {gamesDrawer}
+
+      <PositionSetup
+        request={setupRequest}
+        locale={locale}
+        theme={settings.boardTheme}
+        onAnalyze={handleAnalyzePosition}
+        onClose={() => setSetupRequest(null)}
+      />
+
+      {dropActive && !setupRequest && (
+        <div className="drop-overlay" aria-hidden="true">
+          <span>{t(locale, 'dropOverlay')}</span>
+        </div>
+      )}
 
       <SettingsModal
         open={settingsOpen}
@@ -1453,6 +1602,24 @@ export const App: React.FC = () => {
                 : t(locale, 'tabGames')}
             </span>
           </button>
+          <label
+            className="games-drawer-trigger scan-trigger hide-mobile"
+            title={t(locale, 'scanHeaderTitle')}
+            onPointerEnter={warmUpScanner}
+          >
+            <Camera size={14} />
+            <span>{t(locale, 'scanHeaderBtn')}</span>
+            <input
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) openImageSetup(file);
+              }}
+            />
+          </label>
         </div>
 
         <div className="header-actions">
