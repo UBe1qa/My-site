@@ -538,7 +538,10 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
 
   /* ---------- Bottom bar ---------- */
 
-  const needsAnalysis = Boolean(game && tree) && !hasAnalysis && !analyzing && engineStatus !== 'error';
+  // A set-up position (from a picture or the board editor) has no game moves to review.
+  const positionOnly = Boolean(game && game.plies.length <= 1);
+  const needsAnalysis =
+    Boolean(game && tree) && !positionOnly && !hasAnalysis && !analyzing && engineStatus !== 'error';
   const midKind = !game || !tree
     ? 'pick'
     : retryState
@@ -874,6 +877,7 @@ export const PhoneReview: React.FC<PhoneReviewProps> = (props) => {
               <span>{props.soundEnabled ? t(locale, 'soundOn') : t(locale, 'soundOff')}</span>
             </button>
             {game &&
+              !positionOnly &&
               (analyzing ? (
                 <button type="button" role="menuitem" onClick={props.onStopAnalyze}>
                   <Square size={14} />

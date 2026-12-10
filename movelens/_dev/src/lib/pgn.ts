@@ -89,11 +89,13 @@ export function parsePgnToGame(
   chess.loadPgn(trimmed);
 
   const history = chess.history({ verbose: true });
-  if (history.length === 0) {
+  const rawHeaders = chess.header();
+  // A set-up position with no moves yet (from the picture reader or the board editor) is fine:
+  // it opens as an analysis board. A game record without moves is not.
+  if (history.length === 0 && !rawHeaders.FEN) {
     throw new Error('NO_MOVES');
   }
 
-  const rawHeaders = chess.header();
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(rawHeaders)) {
     if (typeof v === 'string') headers[k] = v;
@@ -150,7 +152,7 @@ export function parsePgnToGame(
 
   return {
     id: meta?.id ?? `pgn-${Date.now()}`,
-    source: meta?.source ?? 'pgn',
+    source: history.length === 0 ? 'position' : meta?.source ?? 'pgn',
     url: meta?.url ?? headers.Link,
     pgn: trimmed,
     white: headers.White || 'White',

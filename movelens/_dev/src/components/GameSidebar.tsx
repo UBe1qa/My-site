@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { RefreshCw, Search, Sparkles, Clock, FileText, Trophy } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { RefreshCw, Search, Sparkles, Clock, FileText, Trophy, ImagePlus, LayoutGrid, Camera } from 'lucide-react';
+import { warmUpScanner } from '../lib/scan';
 import type { ChessComGameItem, Locale } from '../types/chess';
 import { formatRelativeDate, getPlayerOutcome } from '../lib/chesscom';
 import { t } from '../i18n';
@@ -22,6 +23,8 @@ interface GameSidebarProps {
   onSelectChessComGame: (game: ChessComGameItem) => void;
   onLoadPgn: (pgn: string) => string | null;
   onLoadSample: () => void;
+  onPickImage: (file: File) => void;
+  onManualSetup: () => void;
 }
 
 export const GameSidebar: React.FC<GameSidebarProps> = ({
@@ -42,8 +45,12 @@ export const GameSidebar: React.FC<GameSidebarProps> = ({
   onSelectChessComGame,
   onLoadPgn,
   onLoadSample,
+  onPickImage,
+  onManualSetup,
 }) => {
-  const [subTab, setSubTab] = useState<'chesscom' | 'pgn'>('chesscom');
+  const [subTab, setSubTab] = useState<'chesscom' | 'pgn' | 'scan'>('chesscom');
+  const [dragOver, setDragOver] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [pgnText, setPgnText] = useState('');
   const [pgnError, setPgnError] = useState<string | null>(null);
 
@@ -83,9 +90,69 @@ export const GameSidebar: React.FC<GameSidebarProps> = ({
           <FileText size={14} />
           <span>{t(locale, 'tabPgn')}</span>
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'scan'}
+          className={`segmented-tab ${subTab === 'scan' ? 'is-active' : ''}`}
+          onClick={() => {
+            setSubTab('scan');
+            warmUpScanner();
+          }}
+        >
+          <Camera size={14} />
+          <span>{t(locale, 'tabScan')}</span>
+        </button>
       </div>
 
-      {subTab === 'chesscom' ? (
+      {subTab === 'scan' ? (
+        <div className="sidebar-body scan-pane">
+          <button
+            type="button"
+            className={`scan-drop ${dragOver ? 'is-over' : ''}`}
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDragOver(false);
+              const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
+              if (file) onPickImage(file);
+            }}
+          >
+            <span className="scan-drop-icon" aria-hidden="true">
+              <ImagePlus size={26} />
+            </span>
+            <strong>{t(locale, 'scanDropTitle')}</strong>
+            <span className="scan-drop-hint">{t(locale, 'scanDropHint')}</span>
+            <span className="btn btn-primary scan-drop-btn">{t(locale, 'scanPickBtn')}</span>
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) onPickImage(file);
+            }}
+          />
+          <p className="scan-privacy">{t(locale, 'scanPrivacy')}</p>
+
+          <div className="scan-manual">
+            <button type="button" className="btn btn-secondary" onClick={onManualSetup}>
+              <LayoutGrid size={15} />
+              <span>{t(locale, 'scanManualBtn')}</span>
+            </button>
+            <span className="scan-manual-hint">{t(locale, 'scanManualHint')}</span>
+          </div>
+        </div>
+      ) : subTab === 'chesscom' ? (
         <div className="sidebar-body">
           <form className="search-form" onSubmit={handleSubmit}>
             <div className="search-input-wrap">
