@@ -7,6 +7,8 @@ GitHub Actions(.github/workflows/thehanbang-meals.yml)가 하루 몇 번 돌리�
 바뀐 게 있으면 커밋·푸시 → Cloudflare가 자동 배포한다.
 
 글에서 찾는 방법 (블로그 글 모양이 바뀌면 여기를 고친다)
+2026-11-21부터: '점심 : 메뉴, 메뉴' 줄 + 그 글 바로 앞 사진 묶음 → extract_v2 (자세한 건 함수 설명)
+그 전 글 모양:
 - 글 문단에 '점심'이 있으면 점심, '저녁'+'식사'가 있으면 저녁, '간식'이 있으면 간식
 - 메뉴: 그 문단의 다음 줄 (쉼표로 나뉜 음식 이름). 간식은 괄호 안 글자
 - 사진: 그 문단 바로 다음에 오는 사진 묶음의 첫 장 (사진이 1~2장일 때만 — 활동 사진 묶음을 식판으로 잘못 잡지 않게)
@@ -123,7 +125,8 @@ def components(page):
 
 
 def menu_list(line):
-    items = [x.strip(' .·') for x in re.split(r'[,，、]', line)]
+    line = re.sub(r'^[^:：,]{0,12}[:：]\s*', '', line)  # 앞의 '점심 식사 : ' 같은 말머리는 뗀다
+    items = [x.strip(' .·').replace('`', '') for x in re.split(r'[,，、]', line)]
     return [x for x in items if x and len(x) <= 20]
 
 
@@ -208,6 +211,64 @@ def extract(comps):
     return found
 
 
+MEAL_LINE = re.compile(r'^\s*(점심|간식|저녁)(?:\s*식사)?\s*[:：]\s*(.+)$')
+KIND = {'점심': 'L', '간식': 'S', '저녁': 'D'}
+
+
+def white_share(src):
+    """사진에서 하얀 부분의 몫 (흰 식판은 크고, 회색 쟁반에 담은 간식은 작다)"""
+    im = Image.open(io.BytesIO(get(src + '?type=w400', referer='https://blog.naver.com/')))
+    px = im.convert('HSV').resize((100, 100)).tobytes()
+    return sum(1 for k in range(0, len(px), 3) if px[k + 2] > 190 and px[k + 1] < 40) / 10000
+
+
+def extract_v2(comps):
+    """2026-11-21부터의 글 모양: '오늘의 식단' 아래 '점심 : 메뉴, 메뉴' / '간식 : …' / '저녁 : …' 줄.
+
+    사진은 메뉴 글 바로 앞의 사진 묶음이다.
+    - 한 줄짜리 글(11.21처럼 끼니마다 사진 → 줄)이면 그 묶음의 첫 장이 그 끼니
+    - 여러 줄을 한 글에 쓰면 묶음 안 사진 순서가 끼니 순서와 다를 수 있다(12.10은 점심·저녁·간식).
+      그래서 간식은 하얀 부분이 가장 작은 사진(회색 쟁반에 컵), 나머지 식판은 앞에서부터 점심·저녁
+    """
+    found = {}
+    for i, c in enumerate(comps):
+        if c['t'] != 'text':
+            continue
+        rows = []
+        for line in c['v'].split('\n'):
+            m = MEAL_LINE.match(line)
+            if m and KIND[m.group(1)] not in found and KIND[m.group(1)] not in [k for k, _ in rows]:
+                rows.append((KIND[m.group(1)], m.group(2).strip()))
+        if not rows:
+            continue
+        prev = comps[i - 1] if i > 0 and comps[i - 1]['t'] == 'img' else None
+        photos = {}
+        if prev:
+            srcs = prev['v']
+            kinds = [k for k, _ in rows]
+            if len(srcs) == 1 or len(kinds) == 1:
+                photos[kinds[0]] = srcs[0]
+            elif len(srcs) == len(kinds):
+                rest = list(srcs)
+                if 'S' in kinds:
+                    snack = min(rest, key=white_share)
+                    photos['S'] = snack
+                    rest.remove(snack)
+                for k, src in zip([k for k in kinds if k != 'S'], rest):
+                    photos[k] = src
+            else:  # 사진 수가 끼니 수와 다르면 식판만 앞에서부터 (간식은 사진을 못 정해 뺀다)
+                for k, src in zip([k for k in kinds if k != 'S'], srcs):
+                    photos[k] = src
+        for k, text in rows:
+            if k not in photos:
+                continue
+            if k == 'S':
+                found['S'] = {'t': tidy_snack(text)[:40], 'src': photos['S']}
+            else:
+                found[k] = {'m': menu_list(text), 'src': photos[k]}
+    return found
+
+
 def save_photo(src, name):
     raw = get(src + '?type=w966', referer='https://blog.naver.com/')
     im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert('RGB')
@@ -225,7 +286,8 @@ def save_photo(src, name):
 
 def build_entry(log, day):
     page = get(f'https://m.blog.naver.com/PostView.naver?blogId={BLOG}&logNo={log}').decode('utf-8', 'replace')
-    found = extract(components(page))
+    comps = components(page)
+    found = extract_v2(comps) or extract(comps)
     if 'L' not in found and 'D' not in found:
         return None
     entry = {'d': f'{day.month}.{day.day:02d}', 'w': WEEKDAY[day.weekday()], 'ymd': day.isoformat(), 'log': log}
@@ -257,6 +319,10 @@ def main():
             by_log[log] = entry
             print(('다시 확인' if old else '새로 추가'), entry['ymd'], ', '.join(k for k in 'LSD' if k in entry))
     meals = [m for m in by_log.values() if m.get('ymd', '') >= SINCE]
+    for m in meals:  # 예전에 말머리째 들어간 메뉴('점심 식사 : 제육볶음')도 바로잡는다
+        for k in 'LD':
+            if k in m and m[k].get('m'):
+                m[k]['m'][0] = menu_list(m[k]['m'][0])[0] if menu_list(m[k]['m'][0]) else m[k]['m'][0]
     meals = sorted(meals, key=lambda m: m['ymd'], reverse=True)[:KEEP_DAYS]
 
     # 사이트에서 빠진 날의 사진은 폴더에서도 뺀다
