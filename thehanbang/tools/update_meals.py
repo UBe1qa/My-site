@@ -7,7 +7,8 @@ GitHub Actions(.github/workflows/thehanbang-meals.yml)가 하루 몇 번 돌리�
 바뀐 게 있으면 커밋·푸시 → Cloudflare가 자동 배포한다.
 
 글에서 찾는 방법 (블로그 글 모양이 바뀌면 여기를 고친다)
-2026-11-21부터: '점심 : 메뉴, 메뉴' 줄 + 그 글 바로 앞 사진 묶음 → extract_v2 (자세한 건 함수 설명)
+2026-11-21부터: '점심 : 메뉴, 메뉴' 줄 + 그 글 바로 앞 사진(끼니 수와 같을 때만) → extract_v2 (자세한 건 함수 설명)
+사진을 못 정한 끼니는 사진 없이 메뉴만 싣는다(사이트가 메뉴만 있는 칸을 그린다)
 그 전 글 모양:
 - 글 문단에 '점심'이 있으면 점심, '저녁'+'식사'가 있으면 저녁, '간식'이 있으면 간식
 - 메뉴: 그 문단의 다음 줄 (쉼표로 나뉜 음식 이름). 간식은 괄호 안 글자
@@ -33,6 +34,7 @@ DATA = os.path.join(SITE, 'meals.js')
 IMG_DIR = os.path.join(SITE, 'img', 'meals')
 KEEP_DAYS = 40      # 사이트에 남겨 둘 최근 기록 수 (오래된 건 사진째 뺀다. 원본은 블로그에 있음)
 RECHECK = 3         # 가장 최근 글 몇 개는 매번 다시 읽는다 (글을 올린 뒤 고친 경우)
+V2_FROM = '2026-11-21'  # 이날부터 끼니 줄('점심 : …') 앞에 사진이 오는 새 글 모양 → extract_v2
 SINCE = '2026-08-26'  # 이날부터 '하루 소개' 글 모양이 같다. 그 전 글은 식판 사진을 잘못 잡아서 안 쓴다
 WIDTH = 760         # 저장할 사진 가로 크기
 UA = ('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 '
@@ -119,8 +121,10 @@ def components(page):
         elif kind.startswith('se-image'):
             srcs = re.findall(r'"src"\s*:\s*"([^"]+)"', inner) or re.findall(r'data-lazy-src="([^"]+)"', inner)
             srcs = list(dict.fromkeys(x.split('?')[0] for x in srcs))
+            # 블로그에서 깨진 사진(올리다 실패해 크기 0, 100×75 자리표시)은 표시해 둔다. 받으면 404라 쓰지 않는다
+            broken = {x.split('?')[0] for x, size in re.findall(r'"src"\s*:\s*"([^"]+)"[^}]*?"fileSize"\s*:\s*"(\d+)"', inner) if size == '0'}
             if srcs:
-                out.append({'t': 'img', 'v': srcs})
+                out.append({'t': 'img', 'v': srcs, 'broken': broken})
     return out
 
 
@@ -211,8 +215,21 @@ def extract(comps):
     return found
 
 
-MEAL_LINE = re.compile(r'^\s*(점심|간식|저녁)(?:\s*식사)?\s*[:：]\s*(.+)$')
-KIND = {'점심': 'L', '간식': 'S', '저녁': 'D'}
+# 끼니 줄: '점심 : …', '저녁 식사 : …', '간식 : …', '아침 : 누룽지', '아침간식 : 호박죽', '중간간식 : 달걀, 유자차'
+MEAL_LINE = re.compile(r'^\s*((?:아침|오전|중간|오후)?\s*간식|아침|점심|저녁)(?:\s*식사)?\s*[:：]\s*(.+)$')
+MAX_GROUP = 6  # 식단 사진 묶음은 끼니 수(많아야 4~5장)를 넘지 않는다. 이보다 큰 묶음은 활동 사진이다
+
+
+def meal_kind(word):
+    """'점심'→L, '저녁'→D, '간식'·'중간간식'·'오후간식'→S, '아침'·'아침간식'·'오전간식'→B(사이트엔 안 싣고 사진 순서만 맞춘다)"""
+    word = word.replace(' ', '')
+    if word == '점심':
+        return 'L'
+    if word == '저녁':
+        return 'D'
+    if word.startswith(('아침', '오전')):
+        return 'B'
+    return 'S'
 
 
 def white_share(src):
@@ -222,13 +239,32 @@ def white_share(src):
     return sum(1 for k in range(0, len(px), 3) if px[k + 2] > 190 and px[k + 1] < 40) / 10000
 
 
+def photos_before(comps, i):
+    """메뉴 글 바로 앞의 사진들. 12.17처럼 사진을 한 장씩 따로 올린 칸이 이어지면 하나로 묶는다.
+    반환: (사진 주소 목록, 깨진 사진 주소 집합). 여러 장 묶음을 만나면 거기서 멈춘다(그 앞은 활동 사진)."""
+    srcs, broken = [], set()
+    j = i - 1
+    while j >= 0 and comps[j]['t'] == 'img':
+        c = comps[j]
+        if len(c['v']) > 1 and srcs:  # 한 장짜리 칸들 앞의 큰 묶음은 다른 사진
+            break
+        srcs = c['v'] + srcs
+        broken |= c.get('broken', set())
+        if len(c['v']) > 1:
+            break
+        j -= 1
+    return srcs, broken
+
+
 def extract_v2(comps):
     """2026-11-21부터의 글 모양: '오늘의 식단' 아래 '점심 : 메뉴, 메뉴' / '간식 : …' / '저녁 : …' 줄.
 
-    사진은 메뉴 글 바로 앞의 사진 묶음이다.
-    - 한 줄짜리 글(11.21처럼 끼니마다 사진 → 줄)이면 그 묶음의 첫 장이 그 끼니
-    - 여러 줄을 한 글에 쓰면 묶음 안 사진 순서가 끼니 순서와 다를 수 있다(12.10은 점심·저녁·간식).
-      그래서 간식은 하얀 부분이 가장 작은 사진(회색 쟁반에 컵), 나머지 식판은 앞에서부터 점심·저녁
+    사진은 메뉴 글 바로 앞의 사진들이고, 끼니 줄과 같은 수일 때만 쓴다(아침 줄도 센다).
+    - 순서는 대개 끼니 줄 순서와 같지만 12.10은 점심·저녁·간식이었다.
+      그래서 간식은 하얀 부분이 가장 작은 사진(색 그릇이 담긴 쟁반), 나머지는 앞에서부터 줄 순서대로
+    - 사진 수가 끼니 수와 다르면(예: 활동 사진 10장 묶음이 메뉴 바로 앞에 있을 때) 사진은 안 쓰고 메뉴만 싣는다.
+      2026-12-17에 이 경우 어르신 활동 사진이 점심·저녁 식판 자리에 들어간 적이 있다
+    - 블로그에서 깨진 사진(크기 0)은 자리는 세되 싣지 않는다
     """
     found = {}
     for i, c in enumerate(comps):
@@ -237,35 +273,36 @@ def extract_v2(comps):
         rows = []
         for line in c['v'].split('\n'):
             m = MEAL_LINE.match(line)
-            if m and KIND[m.group(1)] not in found and KIND[m.group(1)] not in [k for k, _ in rows]:
-                rows.append((KIND[m.group(1)], m.group(2).strip()))
-        if not rows:
-            continue
-        prev = comps[i - 1] if i > 0 and comps[i - 1]['t'] == 'img' else None
-        photos = {}
-        if prev:
-            srcs = prev['v']
-            kinds = [k for k, _ in rows]
-            if len(srcs) == 1 or len(kinds) == 1:
-                photos[kinds[0]] = srcs[0]
-            elif len(srcs) == len(kinds):
-                rest = list(srcs)
-                if 'S' in kinds:
-                    snack = min(rest, key=white_share)
-                    photos['S'] = snack
-                    rest.remove(snack)
-                for k, src in zip([k for k in kinds if k != 'S'], rest):
-                    photos[k] = src
-            else:  # 사진 수가 끼니 수와 다르면 식판만 앞에서부터 (간식은 사진을 못 정해 뺀다)
-                for k, src in zip([k for k in kinds if k != 'S'], srcs):
-                    photos[k] = src
-        for k, text in rows:
-            if k not in photos:
+            if not m:
                 continue
+            k = meal_kind(m.group(1))
+            if k in found or k in [r for r, _ in rows]:
+                k = 'X'  # 두 번째 간식 같은 줄: 사진 순서만 맞춘다
+            rows.append((k, m.group(2).strip()))
+        if not any(k in 'LSD' for k, _ in rows):
+            continue
+        srcs, broken = photos_before(comps, i)
+        photos = {}
+        if srcs and len(srcs) == len(rows) and len(srcs) <= MAX_GROUP:
+            kinds = [k for k, _ in rows]
+            rest = list(srcs)
+            if 'S' in kinds and len(rows) > 1:
+                good = [x for x in rest if x not in broken]
+                snack = min(good, key=white_share) if good else rest[kinds.index('S')]
+                photos['S'] = snack
+                rest.remove(snack)
+            for k, src in zip([k for k in kinds if k != 'S' or len(rows) == 1], rest):
+                photos[k] = src
+        for k, text in rows:
+            if k not in 'LSD':
+                continue
+            src = photos.get(k)
+            if src in broken:
+                src = None
             if k == 'S':
-                found['S'] = {'t': tidy_snack(text)[:40], 'src': photos['S']}
+                found['S'] = {'t': tidy_snack(text)[:40], 'src': src}
             else:
-                found[k] = {'m': menu_list(text), 'src': photos[k]}
+                found[k] = {'m': menu_list(text), 'src': src}
     return found
 
 
@@ -287,7 +324,12 @@ def save_photo(src, name):
 def build_entry(log, day):
     page = get(f'https://m.blog.naver.com/PostView.naver?blogId={BLOG}&logNo={log}').decode('utf-8', 'replace')
     comps = components(page)
-    found = extract_v2(comps) or extract(comps)
+    if day.isoformat() < V2_FROM:
+        found = extract(comps)  # 예전 글은 끼니 글 '뒤'에 사진이 온다. 새 방법을 쓰면 앞 칸 사진을 잘못 잡는다
+    else:
+        found = extract_v2(comps)
+        if not any(f.get('src') for f in found.values()):
+            found = extract(comps) or found  # 사진을 하나도 못 정하면 예전 방법도 보고, 그것도 없으면 메뉴만
     if 'L' not in found and 'D' not in found:
         return None
     entry = {'d': f'{day.month}.{day.day:02d}', 'w': WEEKDAY[day.weekday()], 'ymd': day.isoformat(), 'log': log}
@@ -296,9 +338,15 @@ def build_entry(log, day):
         if kind not in found:
             continue
         f = found[kind]
-        rel = f'img/meals/{stem}-{word}.jpg'
-        wh = save_photo(f['src'], f'{stem}-{word}.jpg')
-        entry[kind] = ({'t': f['t']} if kind == 'S' else {'m': f['m']}) | {'img': rel, 'wh': wh}
+        entry[kind] = {'t': f['t']} if kind == 'S' else {'m': f['m']}
+        if not f.get('src'):
+            continue  # 사진을 못 정한 끼니는 메뉴만 (사람 사진을 잘못 싣는 것보다 낫다)
+        try:
+            wh = save_photo(f['src'], f'{stem}-{word}.jpg')
+        except Exception as e:
+            print(f'사진 못 받음 {stem}-{word}: {e}', file=sys.stderr)
+            continue
+        entry[kind] |= {'img': f'img/meals/{stem}-{word}.jpg', 'wh': wh}
     return entry
 
 
@@ -326,7 +374,7 @@ def main():
     meals = sorted(meals, key=lambda m: m['ymd'], reverse=True)[:KEEP_DAYS]
 
     # 사이트에서 빠진 날의 사진은 폴더에서도 뺀다
-    used = {m[k]['img'].split('/')[-1] for m in meals for k in 'LDS' if k in m}
+    used = {m[k]['img'].split('/')[-1] for m in meals for k in 'LDS' if k in m and m[k].get('img')}
     if os.path.isdir(IMG_DIR):
         for f in os.listdir(IMG_DIR):
             if f.endswith('.jpg') and f not in used:

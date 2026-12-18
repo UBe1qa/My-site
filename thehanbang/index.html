@@ -694,6 +694,8 @@ html{scroll-padding-top:122px}
 @media (min-width:900px){.meal-grid.n3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .meal-menu{margin-top:.6rem;font-size:1.04rem;font-weight:600;line-height:1.6;color:var(--gray-900)}
 .meal-menu.none{font-weight:500;color:var(--gray-500)}
+.meal.no-ph .meal-body{padding-top:1.35rem}
+.thumb.no-ph i{position:absolute;inset:0 0 2rem;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:.85rem;font-weight:600;color:var(--gray-500)}
 .thumbs-title{margin-top:3rem;font-size:1.2rem;font-weight:800;letter-spacing:-.03em}
 .thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:1rem}
 @media (min-width:700px){.thumbs{grid-template-columns:repeat(5,minmax(0,1fr));gap:.7rem}}
@@ -1991,7 +1993,8 @@ html{scroll-padding-top:122px}
     var nm = NAMES[kind];
     var words = kind === 'S' ? (m.t ? [m.t] : []) : (m.m || []);
     var menu = words.length ? '<p class="meal-menu">' + esc(words.join(' · ')) + '</p>' : '<p class="meal-menu none">이날은 사진만 올라왔어요</p>';
-    return '<article class="meal"><div class="ph"><img src="' + esc(m.img) + '" width="' + m.wh[0] + '" height="' + m.wh[1] + '" alt="' + nm + (kind === 'S' ? ' 사진' : ' 식판 사진') + '" loading="lazy" decoding="async"></div>' +
+    var ph = m.img ? '<div class="ph"><img src="' + esc(m.img) + '" width="' + m.wh[0] + '" height="' + m.wh[1] + '" alt="' + nm + (kind === 'S' ? ' 사진' : ' 식판 사진') + '" loading="lazy" decoding="async"></div>' : '';
+    return '<article class="meal' + (m.img ? '' : ' no-ph') + '">' + ph +
       '<div class="meal-body"><span class="meal-tag ' + kind.toLowerCase() + '">' + nm + '</span>' + menu + '</div></article>';
   }
   function syncThumb() {
@@ -2013,10 +2016,10 @@ html{scroll-padding-top:122px}
   var first = MEALS[MEALS.length - 1].d.split('.'), last = MEALS[0].d.split('.');
   rangeEl.textContent = first[0] + '월 ' + (+first[1]) + '일부터 ' + last[0] + '월 ' + (+last[1]) + '일까지의 기록이에요. ';
   MEALS.forEach(function (d, i) {
-    var src = (d.L || d.D || d.S).img;
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'thumb';
+    var src = ['L', 'D', 'S'].map(function (k) { return d[k] && d[k].img; }).filter(Boolean)[0];
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'thumb' + (src ? '' : ' no-ph');
     b.setAttribute('aria-label', label(d) + ' 식단 보기');
-    b.innerHTML = '<img src="' + src + '" alt="" loading="lazy" decoding="async"><span>' + d.d + ' ' + d.w + '</span>';
+    b.innerHTML = (src ? '<img src="' + src + '" alt="" loading="lazy" decoding="async">' : '<i>사진 없음</i>') + '<span>' + d.d + ' ' + d.w + '</span>';
     b.addEventListener('click', function () { render(i); document.querySelector('.day-bar').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     thumbsEl.appendChild(b); thumbBtns.push(b);
   });
