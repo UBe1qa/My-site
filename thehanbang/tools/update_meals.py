@@ -364,6 +364,11 @@ def main():
             continue
         if entry:
             old = by_log.get(log)
+            for k in 'LSD':  # 이번에 사진을 못 받은 끼니는 전에 넣어 둔 사진을 그대로 둔다
+                # (2026-12-17 글 사진은 블로그엔 보이지만 해외 서버(Actions)에선 404라 맥에서 받아 손으로 넣었다)
+                if old and k in entry and not entry[k].get('img') and old.get(k, {}).get('img') \
+                        and os.path.exists(os.path.join(SITE, old[k]['img'])):
+                    entry[k] |= {'img': old[k]['img'], 'wh': old[k]['wh']}
             by_log[log] = entry
             print(('다시 확인' if old else '새로 추가'), entry['ymd'], ', '.join(k for k in 'LSD' if k in entry))
     meals = [m for m in by_log.values() if m.get('ymd', '') >= SINCE]
