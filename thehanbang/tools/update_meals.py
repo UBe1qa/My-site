@@ -18,6 +18,7 @@ GitHub Actions(.github/workflows/thehanbang-meals.yml)가 하루 몇 번 돌리�
 """
 import datetime
 import email.utils
+import hashlib
 import html
 import io
 import json
@@ -367,7 +368,7 @@ def main():
             for k in 'LSD':  # 이번에 사진을 못 받은 끼니는 전에 넣어 둔 사진을 그대로 둔다
                 # (2026-12-17 글 사진은 블로그엔 보이지만 해외 서버(Actions)에선 404라 맥에서 받아 손으로 넣었다)
                 if old and k in entry and not entry[k].get('img') and old.get(k, {}).get('img') \
-                        and os.path.exists(os.path.join(SITE, old[k]['img'])):
+                        and os.path.exists(os.path.join(SITE, old[k]['img'].split('?')[0])):
                     entry[k] |= {'img': old[k]['img'], 'wh': old[k]['wh']}
             by_log[log] = entry
             print(('다시 확인' if old else '새로 추가'), entry['ymd'], ', '.join(k for k in 'LSD' if k in entry))
@@ -378,8 +379,18 @@ def main():
                 m[k]['m'][0] = menu_list(m[k]['m'][0])[0] if menu_list(m[k]['m'][0]) else m[k]['m'][0]
     meals = sorted(meals, key=lambda m: m['ymd'], reverse=True)[:KEEP_DAYS]
 
+    # 사진 주소 끝에 내용 지문(?v=)을 붙인다. 같은 이름 사진을 바꿔도 폰 브라우저가 하루 동안
+    # 예전 사진을 다시 쓰지 않게 (2026-12-18 12.17 점심을 고쳤는데 폰에 사람 사진이 남았다)
+    for m in meals:
+        for k in 'LDS':
+            if k in m and m[k].get('img'):
+                rel = m[k]['img'].split('?')[0]
+                path = os.path.join(SITE, rel)
+                if os.path.exists(path):
+                    m[k]['img'] = rel + '?v=' + hashlib.md5(open(path, 'rb').read()).hexdigest()[:8]
+
     # 사이트에서 빠진 날의 사진은 폴더에서도 뺀다
-    used = {m[k]['img'].split('/')[-1] for m in meals for k in 'LDS' if k in m and m[k].get('img')}
+    used = {m[k]['img'].split('?')[0].split('/')[-1] for m in meals for k in 'LDS' if k in m and m[k].get('img')}
     if os.path.isdir(IMG_DIR):
         for f in os.listdir(IMG_DIR):
             if f.endswith('.jpg') and f not in used:
