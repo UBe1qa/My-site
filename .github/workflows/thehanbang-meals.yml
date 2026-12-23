@@ -5,14 +5,15 @@ name: 더한방 식단 자동 업데이트
 
 on:
   schedule:
-    # 한국 시간 18:37, 21:37, 다음 날 09:07 (블로그 글은 보통 저녁 식사 뒤에 올라온다)
-    - cron: '37 9 * * *'
-    - cron: '37 12 * * *'
+    # 한국 시간 17:17~23:17 매시간, 다음 날 09:07. 블로그 글은 보통 16:30~17:00에 올라온다.
+    # GitHub 예약은 몇 시간씩 늦게 돌거나 빠지는 일이 흔해서 여러 번 걸어 둔다 (글이 그대로면 몇 초 만에 끝난다)
+    - cron: '17 8-14 * * *'
     - cron: '7 0 * * *'
   workflow_dispatch: {}   # GitHub → Actions 탭에서 'Run workflow'로 바로 돌릴 수도 있다
 
 permissions:
   contents: write
+  issues: write   # 식단을 제대로 못 넣은 날 이슈로 알린다
 
 concurrency:
   group: thehanbang-meals
@@ -27,9 +28,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install pillow
+      - run: pip install pillow numpy onnxruntime==1.29.0
+      - name: 사진 고르기 시험
+        run: python thehanbang/_dev/meals_test.py
+      - uses: actions/cache@v4   # 음식 사진인지 가려내는 모델 (89MB, tools/food_photo.py)
+        with:
+          path: ~/.cache/thehanbang
+          key: food-photo-${{ hashFiles('thehanbang/tools/food_photo.py') }}
       - name: 블로그에서 새 식단 가져오기
         run: python thehanbang/tools/update_meals.py
+        env:
+          MEALS_REPORT: ${{ runner.temp }}/meals-report.md
       - name: 바뀐 게 있으면 올리기
         run: |
           if [ -z "$(git status --porcelain thehanbang/meals.js thehanbang/img/meals)" ]; then
@@ -41,3 +50,22 @@ jobs:
           git commit -m "더한방: 블로그 새 식단 자동 반영"
           git pull --rebase origin main
           git push origin HEAD:main
+      - name: 이상한 점이 있으면 이슈로 알리고, 풀리면 닫기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ runner.temp }}/meals-report.md
+          TITLE: '더한방 식단: 자동으로 못 넣은 것이 있어요'
+        run: |
+          open=$(gh issue list --state open --author 'app/github-actions' --limit 50 --json number,title \
+            --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ ! -s "$REPORT" ]; then
+            [ -z "$open" ] || gh issue close "$open" --comment '이제 다 들어갔어요.'
+            exit 0
+          fi
+          { echo "블로그 식단을 사이트에 넣다가 아래에서 막혔어요. 해결되면 이 이슈는 저절로 닫혀요."; echo; cat "$REPORT"; } > body.md
+          if [ -z "$open" ]; then
+            gh issue create --title "$TITLE" --body-file body.md --assignee UBe1qa
+          elif [ "$(gh issue view "$open" --json body --jq .body)" != "$(cat body.md)" ]; then
+            gh issue edit "$open" --body-file body.md
+            gh issue comment "$open" --body-file body.md   # 새로 막힌 날이 생기면 다시 알림이 가게
+          fi
