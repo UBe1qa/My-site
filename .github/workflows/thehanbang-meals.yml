@@ -55,7 +55,28 @@ jobs:
           REPORT: ${{ runner.temp }}/meals-report.md
           TITLE: '[시험] 더한방 식단 알림 시험 (곧 닫혀요)'
         run: |
-          open=$(gh issue list --state open --author 'app/github-actions' --limit 50 --json number,title \
+          # 'gh issue list --author'는 검색을 거쳐 방금 연 이슈를 못 찾을 수 있어서 목록을 바로 읽는다
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ ! -s "$REPORT" ]; then
+            [ -z "$open" ] || gh issue close "$open" --comment '이제 다 들어갔어요.'
+            exit 0
+          fi
+          { echo "블로그 식단을 사이트에 넣다가 아래에서 막혔어요. 해결되면 이 이슈는 저절로 닫혀요."; echo; cat "$REPORT"; } > body.md
+          if [ -z "$open" ]; then
+            gh issue create --title "$TITLE" --body-file body.md --assignee UBe1qa
+          elif [ "$(gh issue view "$open" --json body --jq .body)" != "$(cat body.md)" ]; then
+            gh issue edit "$open" --body-file body.md
+            gh issue comment "$open" --body-file body.md   # 새로 막힌 날이 생기면 다시 알림이 가게
+          fi
+      - name: 같은 내용으로 한 번 더
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ runner.temp }}/meals-report.md
+          TITLE: '[시험] 더한방 식단 알림 시험 (곧 닫혀요)'
+        run: |
+          # 'gh issue list --author'는 검색을 거쳐 방금 연 이슈를 못 찾을 수 있어서 목록을 바로 읽는다
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
             --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
           if [ ! -s "$REPORT" ]; then
             [ -z "$open" ] || gh issue close "$open" --comment '이제 다 들어갔어요.'
@@ -75,7 +96,8 @@ jobs:
           TITLE: '[시험] 더한방 식단 알림 시험 (곧 닫혀요)'
         run: |
           sleep 8; : > "$REPORT"
-          open=$(gh issue list --state open --author 'app/github-actions' --limit 50 --json number,title \
+          # 'gh issue list --author'는 검색을 거쳐 방금 연 이슈를 못 찾을 수 있어서 목록을 바로 읽는다
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
             --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
           if [ ! -s "$REPORT" ]; then
             [ -z "$open" ] || gh issue close "$open" --comment '이제 다 들어갔어요.'
