@@ -56,7 +56,8 @@ jobs:
           REPORT: ${{ runner.temp }}/meals-report.md
           TITLE: '더한방 식단: 자동으로 못 넣은 것이 있어요'
         run: |
-          open=$(gh issue list --state open --author 'app/github-actions' --limit 50 --json number,title \
+          # 'gh issue list --author'는 검색을 거쳐 방금 연 이슈를 못 찾을 수 있어서 목록을 바로 읽는다
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
             --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
           if [ ! -s "$REPORT" ]; then
             [ -z "$open" ] || gh issue close "$open" --comment '이제 다 들어갔어요.'
