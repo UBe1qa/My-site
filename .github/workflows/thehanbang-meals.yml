@@ -1,22 +1,18 @@
 # 더한방 '오늘의 식단' 자동 업데이트
 # 네이버 블로그에 새 '하루 소개' 글이 올라오면 점심·간식·저녁 사진과 메뉴를 thehanbang/meals.js 에 넣고 올린다.
 # 올리면 Cloudflare가 thehanbang.org 를 자동으로 다시 배포한다. 가져오는 방법은 thehanbang/tools/update_meals.py 참고.
-name: 더한방 식단 자동 업데이트
+name: 식단 서버 시험(임시)
 
 on:
-  schedule:
-    # 한국 시간 17:17~23:17 매시간, 다음 날 09:07. 블로그 글은 보통 16:30~17:00에 올라온다.
-    # GitHub 예약은 몇 시간씩 늦게 돌거나 빠지는 일이 흔해서 여러 번 걸어 둔다 (글이 그대로면 몇 초 만에 끝난다)
-    - cron: '17 8-14 * * *'
-    - cron: '7 0 * * *'
-  workflow_dispatch: {}   # GitHub → Actions 탭에서 'Run workflow'로 바로 돌릴 수도 있다
+  push:
+    branches: [tmp-meals-server-test]
 
 permissions:
   contents: write
   issues: write   # 식단을 제대로 못 넣은 날 이슈로 알린다
 
 concurrency:
-  group: thehanbang-meals
+  group: thehanbang-meals-test
   cancel-in-progress: false
 
 jobs:
@@ -36,26 +32,49 @@ jobs:
           path: ~/.cache/thehanbang
           key: food-photo-${{ hashFiles('thehanbang/tools/food_photo.py') }}
       - name: 블로그에서 새 식단 가져오기
-        run: python thehanbang/tools/update_meals.py
+        run: |
+          python - <<'P'
+          import sys, os; sys.path.insert(0, 'thehanbang/tools')
+          import update_meals as u, food_photo as f
+          m = u.load(); keep = {x['ymd']: x for x in m}
+          u.save([x for x in m if x['ymd'] < '2026-12-21'])
+          g = u.get
+          def bad(url, referer=None):
+              if '/MjAyNjEyMjN' in url and url.split('?')[0].endswith(('/1.jpg','/2.jpg','/3.jpg','/4.jpg')): raise OSError('시험')
+              return g(url, referer)
+          u.get = bad; u.time.sleep = lambda s: None; u.main()
+          new = {x['ymd']: x for x in u.load()}
+          for d in ('2026-12-21', '2026-12-22'):
+              print('같음' if all(new[d][k].get('img') == keep[d][k]['img'] for k in 'LSD') else '다름', d)
+          P
         env:
           MEALS_REPORT: ${{ runner.temp }}/meals-report.md
-      - name: 바뀐 게 있으면 올리기
-        run: |
-          if [ -z "$(git status --porcelain thehanbang/meals.js thehanbang/img/meals)" ]; then
-            echo "새 식단 없음"; exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A thehanbang/meals.js thehanbang/img/meals
-          git commit -m "더한방: 블로그 새 식단 자동 반영"
-          git pull --rebase origin main
-          git push origin HEAD:main
       - name: 이상한 점이 있으면 이슈로 알리고, 풀리면 닫기
         env:
           GH_TOKEN: ${{ github.token }}
           REPORT: ${{ runner.temp }}/meals-report.md
-          TITLE: '더한방 식단: 자동으로 못 넣은 것이 있어요'
+          TITLE: '[시험] 더한방 식단 알림 시험 (곧 닫혀요)'
         run: |
+          open=$(gh issue list --state open --author 'app/github-actions' --limit 50 --json number,title \
+            --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ ! -s "$REPORT" ]; then
+            [ -z "$open" ] || gh issue close "$open" --comment '이제 다 들어갔어요.'
+            exit 0
+          fi
+          { echo "블로그 식단을 사이트에 넣다가 아래에서 막혔어요. 해결되면 이 이슈는 저절로 닫혀요."; echo; cat "$REPORT"; } > body.md
+          if [ -z "$open" ]; then
+            gh issue create --title "$TITLE" --body-file body.md --assignee UBe1qa
+          elif [ "$(gh issue view "$open" --json body --jq .body)" != "$(cat body.md)" ]; then
+            gh issue edit "$open" --body-file body.md
+            gh issue comment "$open" --body-file body.md   # 새로 막힌 날이 생기면 다시 알림이 가게
+          fi
+      - name: 풀린 뒤 닫기 시험
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ runner.temp }}/meals-report.md
+          TITLE: '[시험] 더한방 식단 알림 시험 (곧 닫혀요)'
+        run: |
+          sleep 8; : > "$REPORT"
           open=$(gh issue list --state open --author 'app/github-actions' --limit 50 --json number,title \
             --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
           if [ ! -s "$REPORT" ]; then
