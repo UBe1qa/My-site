@@ -473,6 +473,7 @@ def main():
         posts = [(log, day) for log, day in posts if day.isoformat() >= oldest]
     todo = [(log, day) for k, (log, day) in enumerate(posts)
             if k < RECHECK or log not in by_log or (missing(by_log[log]) and (today - day).days <= RETRY_DAYS)]
+    print('블로그 최근 글', ', '.join(day.isoformat() for _, day in posts[:3]))  # 글이 늦게 보인 건지 못 읽은 건지 나중에 알 수 있게
     problems = []
     for log, day in todo:
         old = by_log.get(log)
