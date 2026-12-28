@@ -1682,6 +1682,28 @@ html{scroll-padding-top:122px}
   <a class="btn btn-outline" href="sms:01026110157"><svg class="ico" aria-hidden="true"><use href="#i-msg"/></svg>문자 보내기</a>
 </nav>
 
+<script>/* 네이버 광고 전환 추적: 방문은 페이지뷰로, 전화 단추(tel:)를 누르면 사용자 정의 1(custom001)로 보낸다.
+   네이버 유형 중 '전화하기(call)'는 광고 보고서에 안 나와서 custom001을 쓴다. 실제 주소에서만 돌아 시험 화면은 안 센다 */
+(function () {
+  var KEY = 's_248af2105c66';
+  if (!/(^|\.)thehanbang\.org$/.test(location.hostname)) return;
+  var ready = false, waiting = 0;
+  function call() { try { wcs.trans({ type: 'custom001' }); } catch (e) {} }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('a[href^="tel:"]')) return;
+    if (ready) call(); else waiting++;
+  }, true);
+  window.wcs_add = { wa: KEY };
+  var s = document.createElement('script');
+  s.src = 'https://wcs.naver.net/wcslog.js'; s.async = true;
+  s.onload = function () {
+    if (!window.wcs || !window.wcs_do) return;
+    try { wcs.inflow('thehanbang.org'); wcs_do(); } catch (e) {}
+    ready = true; while (waiting) { waiting--; call(); }
+  };
+  document.head.appendChild(s);
+})();
+</script>
 <script src="meals.js"></script>
 <script>
 (function () {
