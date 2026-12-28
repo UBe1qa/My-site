@@ -1686,6 +1686,9 @@ html{scroll-padding-top:122px}
    네이버 유형 중 '전화하기(call)'는 광고 보고서에 안 나와서 custom001을 쓴다. 실제 주소에서만 돌아 시험 화면은 안 센다 */
 (function () {
   var KEY = 's_248af2105c66';
+  // 광고 서브링크(#tour 등)는 광고 꼬리표가 # 뒤에 붙을 수 있다. 그러면 칸도 안 열리고 추적도 끊겨서 # 앞으로 옮긴다
+  var m = /^#([^?&]*)[?&](.*\b(?:NaPm|n_[a-z_]+)=.*)$/.exec(location.hash);
+  if (m) try { history.replaceState(history.state, '', location.pathname + (location.search ? location.search + '&' : '?') + m[2] + (m[1] ? '#' + m[1] : '')); } catch (e) {}
   if (!/(^|\.)thehanbang\.org$/.test(location.hostname)) return;
   var ready = false, waiting = 0;
   function call() { try { wcs.trans({ type: 'custom001' }); } catch (e) {} }
