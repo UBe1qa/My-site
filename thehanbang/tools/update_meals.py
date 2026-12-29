@@ -93,24 +93,34 @@ def save(meals):
 
 
 # ---------- 블로그 ----------
+def post_day(title, pub):
+    """(글이 말하는 날, 제목에 날짜가 있는가). pub = 글을 올린 시각(한국 시간)
+
+    제목에 날짜가 없으면 올린 날로 본다(새벽~오전 9시 전에 올렸으면 전날). 2026-12-25 글이 날짜 없이 올라와 식단이 빠졌다.
+    12월 31일 글을 1월 1일에 올리면 해가 하나 앞이다."""
+    m = re.search(r'(\d{1,2})월\s*(\d{1,2})일', title)
+    if m:
+        for year in (pub.year, pub.year - 1):
+            try:
+                day = datetime.date(year, int(m.group(1)), int(m.group(2)))
+            except ValueError:
+                continue
+            if (day - pub.date()).days <= 7:
+                return day, True
+    return (pub - datetime.timedelta(hours=9)).date(), False
+
+
 def rss_posts():
-    """[(logNo, date)] — 제목에 'O월 O일'이 있는 글만, 최신순"""
+    """[(logNo, date, 제목에 날짜가 있는가)] 최신순"""
     s = get(f'https://rss.blog.naver.com/{BLOG}.xml').decode('utf-8', 'replace')
     out = []
     for item in re.findall(r'<item>(.*?)</item>', s, re.S):
         title = html.unescape(re.sub(r'<!\[CDATA\[|\]\]>', '', re.search(r'<title>(.*?)</title>', item, re.S).group(1)))
         link = re.search(r'<link>(.*?)</link>', item, re.S).group(1)
         pub = re.search(r'<pubDate>(.*?)</pubDate>', item, re.S).group(1)
-        m = re.search(r'(\d{1,2})월\s*(\d{1,2})일', title)
         log = re.search(r'/(\d{9,})', link)
-        if not (m and log):
-            continue
-        year = email.utils.parsedate_to_datetime(pub.strip()).year
-        try:
-            day = datetime.date(year, int(m.group(1)), int(m.group(2)))
-        except ValueError:
-            continue
-        out.append((log.group(1), day))
+        if log:
+            out.append((log.group(1), *post_day(title, email.utils.parsedate_to_datetime(pub.strip()))))
     return out
 
 
@@ -465,9 +475,14 @@ def report(problems):
 def main():
     meals = load()
     by_log = {m['log']: m for m in meals}
-    posts = rss_posts()
-    posts = [(log, day) for log, day in posts if day.isoformat() >= SINCE]
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
+    # 날짜 없는 제목은 최근 글만 본다 (안내문·칼럼이 많고, 끼니 줄이 있을 때만 식단으로 친다)
+    posts, undated = [], set()
+    for log, day, dated in rss_posts():
+        if day.isoformat() >= SINCE and (dated or log in by_log or (today - day).days <= RETRY_DAYS):
+            posts.append((log, day))
+            if not dated:
+                undated.add(log)
     if len(meals) >= KEEP_DAYS:  # 이미 사이트에서 빠진 오래된 날은 다시 읽지 않는다
         oldest = min(m['ymd'] for m in meals)
         posts = [(log, day) for log, day in posts if day.isoformat() >= oldest]
@@ -481,6 +496,10 @@ def main():
             entry, trouble = build_entry(log, day, old)
         except Exception as e:  # 한 글이 실패해도 나머지는 계속
             entry, trouble = None, f'글을 처리하다 멈췄어요 ({type(e).__name__}: {e}).'
+        if log in undated and entry and not old and any(m['ymd'] == entry['ymd'] for m in by_log.values()):
+            continue  # 그날 식단은 날짜를 적은 다른 글에서 이미 넣었다
+        if log in undated and not entry:
+            continue  # 식단이 없는 안내문·칼럼
         if trouble and (today - day).days <= WARN_DAYS:
             problems.append((day.isoformat(), log, trouble))
         if entry:
