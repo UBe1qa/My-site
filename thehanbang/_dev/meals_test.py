@@ -6,6 +6,7 @@
   글: - 보통 글, [BLSD] 끼니 줄(아침·점심·간식·저녁)이 있는 글
   기대값: 끼니=사진 번호(글 안 순서, 1부터)
 """
+import datetime
 import os
 import sys
 
@@ -62,4 +63,17 @@ for name, layout, want in CASES:
     want = {k: int(v) for k, v in (x.split('=') for x in want.split())}
     bad += got != want
     print('통과' if got == want else f'실패 {got} ≠ {want}', name)
+
+DAYS = [  # 제목, 올린 시각 → 식단 날짜, 제목에 날짜가 있는가
+    ('12월 24일 어르신 치매예방 인지활동과 생신잔치', '2026-12-24 21:09', '2026-12-24', True),
+    ('크리스마스 어르신 인지활동, 컬러링과 협동화·공작놀이', '2026-12-25 19:57', '2026-12-25', False),
+    ('날짜 없이 다음 날 아침에 올린 글', '2026-12-26 08:30', '2026-12-25', False),
+    ('12월 31일, 한 해를 마무리하며', '2027-01-01 10:00', '2026-12-31', True),
+    ('1월 2일 새해 첫 토요일', '2027-01-02 16:30', '2027-01-02', True),
+]
+for title, pub, day, dated in DAYS:
+    got = um.post_day(title, datetime.datetime.fromisoformat(pub))
+    good = got == (datetime.date.fromisoformat(day), dated)
+    bad += not good
+    print('통과' if good else f'실패 {got}', '날짜:', title)
 sys.exit(bool(bad))
