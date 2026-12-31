@@ -1316,11 +1316,11 @@ html{scroll-padding-top:122px}
           <p class="won num" aria-live="polite"><span id="calcWon">약 30만 7천 원</span><small>/ 월 · 식비 포함</small></p>
           <p class="calc-note" id="calcNote">본인부담 <b>약 19만 7천 원</b>과 식비 <b>약 11만 원</b>(하루 5,000원)을 더했어요.</p>
         </div>
-        <p class="src"><span data-y27="2027년">2026년</span> 주야간보호 수가(하루 8~10시간, 한 달은 주 수 × 4.35일로 셈: <span data-y27="1등급 72,190원 · 2등급 66,870원 · 3등급 61,750원 · 4등급 60,060원 · 5등급 58,350원">1등급 69,730원 · 2등급 64,590원 · 3등급 59,640원 · 4등급 58,010원 · 5등급 56,360원</span>)와 등급별 월 한도, 식비(점심 4,000원·간식 1,000원, 저녁은 드시면 4,000원 더)로 계산한 예시예요. 실제 비용은 이용 시간·일수에 따라 달라요. 인지지원등급과 정확한 금액은 무료 상담 때 계산해 드려요.</p>
+        <p class="src"><span data-y27="2027년">2026년</span> 주야간보호 수가(하루 8~10시간, 한 달은 주 수 × 4.35일로 셈: <span data-y27="1등급 72,190원 · 2등급 66,870원 · 3등급 61,750원 · 4등급 60,060원 · 5등급 58,350원">1등급 69,730원 · 2등급 64,590원 · 3등급 59,640원 · 4등급 58,010원 · 5등급 56,360원</span>)와 등급별 월 한도(월 15일 이상 다니시면 늘어난 한도), 식비(점심 4,000원·간식 1,000원, 저녁은 드시면 4,000원 더)로 계산한 예시예요. 실제 비용은 이용 시간·일수에 따라 달라요. 인지지원등급과 정확한 금액은 무료 상담 때 계산해 드려요.</p>
       </div>
       <ul class="notes">
         <li class="note raised"><svg aria-hidden="true"><use href="#i-utensils"/></svg><div><strong>식비는 보통 하루 5,000원이에요</strong><p>점심 4,000원, 간식 1,000원이에요. 저녁은 원하시면 4,000원 더해요. 보험이 적용되지 않아요.</p></div></li>
-        <li class="note raised"><svg aria-hidden="true"><use href="#i-shield"/></svg><div><strong>등급별 월 한도가 있어요</strong><p>한도를 넘는 부분은 본인이 부담해요.</p></div></li>
+        <li class="note raised"><svg aria-hidden="true"><use href="#i-shield"/></svg><div><strong>등급별 월 한도가 있어요</strong><p>한 달에 15일 이상 다니시면 한도가 늘어나요. 그래도 넘는 부분은 본인이 부담해요.</p></div></li>
         <li class="note raised"><svg aria-hidden="true"><use href="#i-calendar"/></svg><div><strong>쉬시는 날은 비용이 없어요</strong><p>입원하시거나 사정이 있어 못 오시는 날은 비용이 나가지 않아요.</p></div></li>
       </ul>
     </div>
@@ -2059,6 +2059,7 @@ html{scroll-padding-top:122px}
   }
 
   /* 비용 계산: 주야간보호 수가(하루 8~10시간)와 등급별 월 한도 + 식비. 한도를 넘는 부분은 전액 본인부담.
+     하루 8시간 이상, 월 15일 이상이면 한도를 더 잡아 준다: 3~5등급 20%, 1·2등급 10% (고시 제13조 7항 2호, 공단 법령 페이지 2026-12-31 확인)
      2027년 금액: 보건복지부 2026-10-30 보도자료 붙임2 (2027-01-01 이용분부터). 다음 해 금액은 COST 표, HB_COST, data-y27 세 곳을 같이 고친다 */
   hbCostText();
   var calc = document.getElementById('calc');
@@ -2078,7 +2079,7 @@ html{scroll-padding-top:122px}
     }
     function comma(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
     function calcDraw(animate) {
-      var cost = FEE[st.grade] * st.days, cap = CAP[st.grade], over = Math.max(0, cost - cap);
+      var cost = FEE[st.grade] * st.days, cap = Math.round(CAP[st.grade] * (st.days < 15 ? 1 : st.grade < 3 ? 1.1 : 1.2)), over = Math.max(0, cost - cap);
       var pay = Math.min(cost, cap) * st.rate / 100 + over;
       var day = MEAL + st.dinner * DINNER, meal = day * st.days;
       wonEl.textContent = won(pay + meal);
